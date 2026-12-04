@@ -24,8 +24,8 @@ function iMorphChatHandler(msg, ...)
 		print('  .discord')
 		print('  .reset')
 		print('  .unload')
-		print('  .disablesm')
-		print('  .enablesm')
+		print('  .disablesm |cFFCCCCCC[form id]|r')
+		print('  .enablesm |cFFCCCCCC[form id]|r')
 		print('  .gender')
 		print('  .scale |cFFCCCCCC<0.5-3.0>|r')
 		print('  .scalepet |cFFCCCCCCscale>|r')
@@ -108,12 +108,12 @@ function iMorphChatHandler(msg, ...)
 	end
 
 	if command == 'disablesm' then
-		SetFlag(2, 0)
+		SetFlag(2, 0, tonumber(arg) or 0)
 		return
 	end
 
 	if command == 'enablesm' then
-		SetFlag(2, 1)
+		SetFlag(2, 1, tonumber(arg) or 0)
 		return
 	end
 

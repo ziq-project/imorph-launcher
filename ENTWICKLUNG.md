@@ -44,7 +44,7 @@ Dateien liegen in `%LocalAppData%\iMorphLauncher\` (`app\` = RuniMorph.exe + iMo
 
 ## Versionserkennung
 
-`iMorph.dll` und `RuniMorph.exe` haben keine brauchbare Versionsinfo (FileVersion 1.0.0.0). Die Version steht im `manifest.json`. Installiert erkannt wird sie über den SHA-256 der `iMorph.dll`: bekannte Hashes (1.5.3431.60.1.71037, 1.5.3451.60.1.71139) plus der beim letzten Update vom Launcher gespeicherte Wert.
+`iMorph.dll` und `RuniMorph.exe` haben keine brauchbare Versionsinfo (FileVersion 1.0.0.0). Die Version steht im `manifest.json`. Installiert erkannt wird sie über den SHA-256 der `iMorph.dll`: bekannte Hashes (1.5.3431…, 1.5.3451…, 1.5.3521.60.1.71139) plus der beim letzten Update vom Launcher gespeicherte Wert.
 
 ## Sicherheit
 
