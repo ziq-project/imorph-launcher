@@ -85,7 +85,9 @@ public static class Trust
     /// <summary>Subject des Signaturzertifikats oder null, wenn die Datei nicht signiert ist.</summary>
     public static string? Signer(string path)
     {
+#pragma warning disable SYSLIB0057 // kein Ersatz für signierte Dateien vorhanden; Zertifikat wird nur gelesen
         try { return X509Certificate.CreateFromSignedFile(path).Subject; }
+#pragma warning restore SYSLIB0057
         catch { return null; }
     }
 }

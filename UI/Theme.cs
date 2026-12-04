@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 
 namespace iMorphUpdater;
@@ -55,6 +56,8 @@ public sealed class DarkProgress : Control
 {
     private double _v;
 
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public double Value
     {
         get => _v;
