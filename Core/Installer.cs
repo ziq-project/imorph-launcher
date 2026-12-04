@@ -74,11 +74,19 @@ public static class Installer
                 throw new InvalidDataException("Das Paket enthält keine iMorph.dll.");
 
             report("Prüfe digitale Signatur der neuen iMorph.dll …", 30);
-            if (!Trust.IsValid(newDll, out var err))
-                throw new InvalidDataException("Die digitale Signatur der neuen iMorph.dll ist ungültig oder fehlt (" + err + "). Installation abgebrochen.");
+            // iMorph signiert mit einem selbst erstellten Zertifikat (CN=iMorph, pro Version neu). Windows kennt
+            // dessen Stammzertifikat nie (0x800B0109). Akzeptiert wird daher: gültig+vertrauenswürdig, oder
+            // intakte Signatur (nur Vertrauenskette unbekannt) von "CN=iMorph". Alles andere bricht ab.
+            var newSigner = Trust.Signer(newDll);
+            int rc = Trust.Verify(newDll);
+            const int UntrustedRoot = unchecked((int)0x800B0109);
+            bool sigOk = rc == 0 || (rc == UntrustedRoot && string.Equals(newSigner, "CN=iMorph", StringComparison.OrdinalIgnoreCase));
+            if (!sigOk)
+                throw new InvalidDataException($"Die digitale Signatur der neuen iMorph.dll ist ungültig oder fehlt (WinVerifyTrust 0x{rc:X8}, Signierer: {newSigner ?? "keiner"}). Installation abgebrochen.");
+            if (rc != 0)
+                Log.Info("Hinweis: iMorph.dll ist selbst signiert (CN=iMorph); Windows kennt das Zertifikat nicht. Integrität wird über die SHA-256-Prüfsummen im Repo sichergestellt.");
 
             var oldSigner = Trust.Signer(Path.Combine(inst, "iMorph.dll"));
-            var newSigner = Trust.Signer(newDll);
             if (oldSigner != null && newSigner != oldSigner &&
                 !confirm($"Der Signaturgeber der neuen iMorph.dll unterscheidet sich von der installierten:\n\nAlt: {oldSigner}\nNeu: {newSigner}\n\nTrotzdem fortfahren?"))
                 throw new OperationCanceledException("Vom Nutzer abgebrochen.");

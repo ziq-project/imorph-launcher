@@ -51,7 +51,7 @@ Dateien liegen in `%LocalAppData%\iMorphLauncher\` (`app\` = RuniMorph.exe + iMo
 - Download nur über https von `raw.githubusercontent.com`, keine Weiterleitungen, Größenlimits (50 MB je Datei, 100 MB gesamt).
 - Jede Datei wird gegen die SHA-256 aus dem Manifest geprüft; bei Abweichung wird nichts installiert.
 - Dateipfade im Manifest sind streng eingeschränkt (kein `..`, keine absoluten Pfade).
-- Neue `iMorph.dll` braucht gültige Authenticode-Signatur (WinVerifyTrust); anderer Signaturgeber als bisher = Warnung mit Rückfrage.
+- Neue `iMorph.dll` muss eine intakte Authenticode-Signatur haben. iMorph signiert selbst (Zertifikat `CN=iMorph`, pro Version neu), Windows kennt das Zertifikat nicht (WinVerifyTrust 0x800B0109). Akzeptiert wird deshalb nur: vertrauenswürdig signiert, oder intakte Signatur von `CN=iMorph`. Unsigniert, manipuliert oder anderer Signierer = Abbruch; ein anderer Signierer als bei der installierten DLL fragt zusätzlich nach. Diese Signatur beweist keine Herkunft (jeder kann `CN=iMorph` erzeugen) – die Echtheit sichert allein das Repo.
 - Nichts wird ausgeführt, bevor Download und Prüfungen abgeschlossen sind.
 - Kein Update, solange `RuniMorph.exe` läuft oder `iMorph.dll`/`RuniMorph.exe` gesperrt sind (z. B. von WoW).
 - Backup vor jedem Update (letzte 10), automatischer Rollback bei Fehlern.

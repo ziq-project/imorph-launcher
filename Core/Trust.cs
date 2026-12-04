@@ -38,9 +38,9 @@ public static class Trust
 
     private static Guid GenericVerifyV2 = new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
 
-    public static bool IsValid(string path, out string error)
+    /// <summary>0 = Signatur gültig und vertrauenswürdig; sonst der HRESULT von WinVerifyTrust.</summary>
+    public static int Verify(string path)
     {
-        error = "";
         IntPtr pFile = IntPtr.Zero, pData = IntPtr.Zero;
         try
         {
@@ -66,14 +66,12 @@ public static class Trust
             Marshal.StructureToPtr(wd, pData, false);
 
             int rc = WinVerifyTrust(IntPtr.Zero, ref GenericVerifyV2, pData);
-            if (rc == 0) return true;
-            error = "WinVerifyTrust 0x" + rc.ToString("X8");
-            return false;
+            return rc;
         }
         catch (Exception ex)
         {
-            error = ex.Message;
-            return false;
+            Log.Error("Signaturprüfung nicht möglich", ex);
+            return unchecked((int)0x80004005);
         }
         finally
         {
