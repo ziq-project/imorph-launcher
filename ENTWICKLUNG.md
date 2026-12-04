@@ -7,7 +7,7 @@ Ein Programm statt zwei: `iMorph Launcher.exe` sucht beim Start ein neueres iMor
 ## Bauen und veröffentlichen
 
 1. **Bauen:** .NET 10 SDK installieren, `build.bat` starten → `dist\iMorph Launcher.exe` (eine einzelne Datei, keine Runtime nötig).
-   Alternativ baut GitHub das automatisch: Actions → *Build iMorph Launcher* → *Run workflow* (Ergebnis als Artifact) bzw. Tag `launcher-v…` pushen.
+   Alternativ baut GitHub die EXE selbst (kein .NET auf deinem Rechner nötig): *Actions → Build iMorph Launcher → Run workflow*, im Feld „Release-Tag“ z. B. `launcher-v1.0.0` eintragen. Die fertige `iMorph-Launcher.exe` erscheint danach unter *Releases* (als Vorabversion, damit sie die iMorph-Updates nicht verdeckt). Ohne Tag entsteht nur ein Artifact. Auch ein gepushter Tag `launcher-v…` löst den Build aus.
 2. **Zu GitHub pushen:** `push-to-github.bat` im Projektordner (Git for Windows nötig; Anmeldung über den Browser, kein Token im Projekt).
 
 ## Update-Quelle einrichten (einmalig pro iMorph-Version)
