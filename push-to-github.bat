@@ -1,5 +1,5 @@
 @echo off
-rem Legt im aktuellen Ordner (C:\iMorph Launcher) ein Git-Repo an und pusht nach GitHub.
+rem Legt im aktuellen Ordner ein Git-Repo an und pusht nach GitHub.
 rem Die Anmeldung erledigt Git for Windows selbst (Browser-Login). Es werden keine Tokens gespeichert.
 cd /d "%~dp0"
 where git >nul 2>&1 || (echo Git fehlt. Bitte "Git for Windows" installieren: https://git-scm.com/download/win & pause & exit /b 1)
