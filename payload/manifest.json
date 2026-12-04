@@ -1,0 +1,20 @@
+{
+  "version": "1.5.3451.60.1.71139",
+  "files": [
+    {
+      "path": "iMorph.dll",
+      "sha256": "45dc05a146422babf06af94f3d12e3a1b0ec51de4fb5f47e9ce61327524e6631",
+      "size": 349400
+    },
+    {
+      "path": "iMorph/iMorph.lua",
+      "sha256": "5077a1dd3ba5e11eef6ead84eb0df6025cf4fcba8e2238c7e25dc1536f4931ec",
+      "size": 12957
+    },
+    {
+      "path": "iMorph/iMorph.toc",
+      "sha256": "d4e54bf3c2371127759bcbe3fce46eb0cc07988023a503e03d97c34a4b813cfa",
+      "size": 255
+    }
+  ]
+}

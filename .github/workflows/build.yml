@@ -30,10 +30,10 @@ jobs:
         with:
           name: iMorph-Launcher
           path: dist/iMorph-Launcher.exe
-      - name: Release (als Vorabversion, damit es die iMorph-Updates nicht verdeckt)
+      - name: Release (normales Release)
         if: startsWith(github.ref, 'refs/tags/launcher-v') || github.event.inputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: gh release create "$TAG" "dist/iMorph-Launcher.exe" --prerelease --title "iMorph Launcher $TAG" --notes "iMorph-Launcher.exe herunterladen und starten."
+        run: gh release create "$TAG" "dist/iMorph-Launcher.exe" --title "iMorph Launcher $TAG" --notes "iMorph-Launcher.exe herunterladen und starten."

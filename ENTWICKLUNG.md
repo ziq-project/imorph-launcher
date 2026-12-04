@@ -1,54 +1,66 @@
 # iMorph Launcher – Entwicklung / Betrieb
 
-Ein Programm statt zwei: `iMorph Launcher.exe` sucht beim Start ein neueres iMorph-Release auf GitHub, installiert es sicher (mit Backup) und startet danach die **unveränderte, original eingebettete `RuniMorph.exe`**. Der Endbenutzer sieht nur den Launcher.
+`iMorph Launcher.exe` sucht beim Start neue iMorph-Dateien in diesem Repo, installiert sie sicher (mit Backup) und startet danach die **unveränderte, original eingebettete `RuniMorph.exe`**. Der Endbenutzer sieht nur den Launcher: keine ZIP, keine Dateien, keine Ordner.
 
-> Hinweis: iMorph (`iMorph.dll`, `RuniMorph.exe`) stammt von darklinux (OwnedCore/Discord). Wer beides öffentlich weitergibt, sollte vorher dessen Erlaubnis einholen.
+> Hinweis: iMorph (`iMorph.dll`, `RuniMorph.exe`, AddOn) stammt von darklinux (OwnedCore/Discord). Ein öffentliches Repo gibt diese Dateien weiter – vorher dessen Erlaubnis einholen.
 
-## Bauen und veröffentlichen
+## Neue iMorph-Version einspielen
 
-1. **Bauen:** .NET 10 SDK installieren, `build.bat` starten → `dist\iMorph Launcher.exe` (eine einzelne Datei, keine Runtime nötig).
-   Alternativ baut GitHub die EXE selbst (kein .NET auf deinem Rechner nötig): *Actions → Build iMorph Launcher → Run workflow*, im Feld „Release-Tag“ z. B. `launcher-v1.0.0` eintragen. Die fertige `iMorph-Launcher.exe` erscheint danach unter *Releases* (als Vorabversion, damit sie die iMorph-Updates nicht verdeckt). Ohne Tag entsteht nur ein Artifact. Auch ein gepushter Tag `launcher-v…` löst den Build aus.
-2. **Zu GitHub pushen:** `push-to-github.bat` im Projektordner (Git for Windows nötig; Anmeldung über den Browser, kein Token im Projekt).
+Die Dateien liegen im Ordner `payload/` des Repos:
 
-## Update-Quelle einrichten (einmalig pro iMorph-Version)
+```
+payload/manifest.json      Version + SHA-256 + Größe jeder Datei
+payload/iMorph.dll
+payload/iMorph/iMorph.lua
+payload/iMorph/iMorph.toc
+```
 
-Der Launcher liest das **neueste Release** von `ziq-project/imorph-launcher` (öffentlich, ohne Login):
+Bei jeder neuen iMorph-ZIP: Dateien (ohne `RuniMorph.exe`, die ist im Launcher eingebettet) in `payload/` ersetzen, `manifest.json` mit der neuen Versionsnummer (steht im ZIP-Namen, z. B. `iMorph-1.5.3451.60.1.71139.zip`) und den neuen SHA-256-Werten aktualisieren, committen und pushen. Beim nächsten Start laden alle Launcher die neue Version. Es gibt keine ZIP-Dateien und keine iMorph-Releases.
 
-1. Im Repo: *Releases → Draft a new release*.
-2. Tag z. B. `v1.5.3451.60.1.71139`.
-3. Die originale ZIP anhängen. **Der Dateiname muss die Version enthalten**, z. B. `iMorph-1.5.3451.60.1.71139.zip` (aus dem Namen liest der Launcher die Version).
-4. Veröffentlichen. GitHub zeigt für das Asset automatisch eine SHA-256 an; der Launcher erzwingt sie nach dem Download. Alternativ eine Datei `SHA256SUMS` mit anhängen.
+`manifest.json`:
+```json
+{ "version": "1.5.3451.60.1.71139",
+  "files": [ { "path": "iMorph.dll", "sha256": "…", "size": 349400 }, … ] }
+```
+Neue Versionen lässt du dir am einfachsten von Claude einspielen (ZIP geben, Dateien + Manifest werden erzeugt).
 
-Launcher-Builds aus dem Workflow (Tag `launcher-v…`) werden als *Vorabversion* veröffentlicht und stören deshalb die iMorph-Updates nicht.
+## Launcher bauen und veröffentlichen
 
-## Bedienung
+1. **Lokal:** .NET 10 SDK installieren, `build.bat` starten → `dist\iMorph Launcher.exe` (einzelne Datei, keine Runtime nötig).
+2. **Über GitHub:** *Actions → Build iMorph Launcher → Run workflow*, im Feld „Release-Tag“ z. B. `launcher-v1.0.0` eintragen. Die fertige `iMorph-Launcher.exe` erscheint unter *Releases*, dort laden sie die Endbenutzer. Ohne Tag entsteht nur ein Artifact. Auch ein gepushter Tag `launcher-v…` löst den Build aus.
+3. **Pushen:** `push-to-github.bat` im Projektordner (Git for Windows nötig; Anmeldung über den Browser, kein Token im Projekt).
 
-- Start: prüft (Standard) auf Updates und installiert sie ohne Rückfrage, **nur wenn das Release eine SHA-256 hat**; sonst Rückfrage bzw. manuell.
+`.gitattributes` verhindert, dass Git Zeilenenden in `payload/` oder `Embedded/` verändert – das würde die Prüfsummen ungültig machen.
+
+## Bedienung des Launchers
+
+- Start: prüft (Standard) auf Updates und installiert sie ohne Rückfrage.
 - Haken in der Oberfläche: *Beim Start nach Updates suchen*, *Updates ohne Rückfrage installieren*, *iMorph automatisch starten* (Umschalttaste beim Start gedrückt halten = Fenster behalten).
 - `iMorph Launcher.exe --no-check` startet ohne Updateprüfung.
-- Buttons: Nach Updates suchen · Update installieren · iMorph starten · Backup wiederherstellen · Discord öffnen · ZIP manuell wählen.
 - Ohne Internet oder bei GitHub-Problemen startet iMorph trotzdem mit der vorhandenen Version.
-- Beim ersten Start wird iMorph aus dem neuesten Release installiert (Erstinstallation).
+- Beim ersten Start wird iMorph aus dem Repo installiert (Erstinstallation).
 
 Dateien liegen in `%LocalAppData%\iMorphLauncher\` (`app\` = RuniMorph.exe + iMorph.dll, `backups\`, `settings.json`, `updater.log`).
 
 ## Versionserkennung
 
-`iMorph.dll` und `RuniMorph.exe` haben keine brauchbare Versionsinfo (FileVersion 1.0.0.0). Die Version steht im ZIP-Namen. Installiert erkannt wird sie über den SHA-256 der `iMorph.dll`: bekannte Hashes (1.5.3431.60.1.71037, 1.5.3451.60.1.71139) plus der beim letzten Update vom Launcher selbst gespeicherte Wert.
+`iMorph.dll` und `RuniMorph.exe` haben keine brauchbare Versionsinfo (FileVersion 1.0.0.0). Die Version steht im `manifest.json`. Installiert erkannt wird sie über den SHA-256 der `iMorph.dll`: bekannte Hashes (1.5.3431.60.1.71037, 1.5.3451.60.1.71139) plus der beim letzten Update vom Launcher gespeicherte Wert.
 
 ## Sicherheit
 
-- Nichts wird ausgeführt, bevor Download, SHA-256-Prüfung und Signaturprüfung abgeschlossen sind.
-- Download nur über https von github.com (Weiterleitungen werden Host für Host geprüft), max. 100 MB.
+- Download nur über https von `raw.githubusercontent.com`, keine Weiterleitungen, Größenlimits (50 MB je Datei, 100 MB gesamt).
+- Jede Datei wird gegen die SHA-256 aus dem Manifest geprüft; bei Abweichung wird nichts installiert.
+- Dateipfade im Manifest sind streng eingeschränkt (kein `..`, keine absoluten Pfade).
 - Neue `iMorph.dll` braucht gültige Authenticode-Signatur (WinVerifyTrust); anderer Signaturgeber als bisher = Warnung mit Rückfrage.
-- ZIP-Schutz: Path-Traversal, max. 500 Einträge, max. 200 MB entpackt.
+- Nichts wird ausgeführt, bevor Download und Prüfungen abgeschlossen sind.
 - Kein Update, solange `RuniMorph.exe` läuft oder `iMorph.dll`/`RuniMorph.exe` gesperrt sind (z. B. von WoW).
 - Backup vor jedem Update (letzte 10), automatischer Rollback bei Fehlern.
 - Eingebettete `RuniMorph.exe` wird vor dem Entpacken gegen den Original-SHA-256 geprüft.
 - Keine Zugangsdaten, Tokens oder Cookies im Programm.
+- Vertrauensbasis ist das Repo: Wer darin schreiben kann, bestimmt, was installiert wird (die Signaturprüfung der DLL begrenzt das Risiko).
 
 ## Grenzen
 
 - Nicht unter Windows kompiliert/getestet (nur statisch geprüft). Ob `RuniMorph.exe` aus dem Arbeitsordner wie gewohnt injiziert, muss ein Test mit WoW zeigen.
-- GitHub ohne Login: ca. 60 Abfragen pro Stunde und IP.
+- `raw.githubusercontent.com` wird bis zu ca. 5 Minuten zwischengespeichert; neue Versionen erscheinen also leicht verzögert.
 - Virenscanner können ein Programm, das eine eingebettete EXE entpackt und startet, fälschlich melden (keine Code-Signatur).

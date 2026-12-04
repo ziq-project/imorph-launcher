@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace iMorphUpdater;
@@ -28,24 +26,8 @@ public sealed record BackupInfo(string Dir, Manifest Manifest)
 
 public static class Installer
 {
-    private const long MaxTotal = 200L * 1024 * 1024;
-    private const int MaxEntries = 500;
     private const int KeepBackups = 10;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
-    /// <summary>SHA-256 der iMorph.dll im ZIP, ohne zu entpacken. Null, wenn nicht vorhanden.</summary>
-    public static string? PeekDllHash(string zipPath)
-    {
-        try
-        {
-            using var z = ZipFile.OpenRead(zipPath);
-            var e = z.Entries.FirstOrDefault(x => x.FullName.Equals("iMorph.dll", StringComparison.OrdinalIgnoreCase));
-            if (e == null) return null;
-            using var st = e.Open();
-            return Convert.ToHexString(SHA256.HashData(st)).ToLowerInvariant();
-        }
-        catch { return null; }
-    }
 
     public static void EnsureNotRunning(string installDir)
     {
@@ -75,7 +57,8 @@ public static class Installer
 
     // ---------------------------------------------------------------- Installation
 
-    public static void Install(string zipPath, string version, Settings s,
+    /// <summary>Installiert die bereits geprüften Dateien aus <paramref name="stage"/> (wird danach gelöscht).</summary>
+    public static void Install(string stage, string version, Settings s,
         Action<string, int> report, Func<string, bool> confirm)
     {
         var inst = Path.GetFullPath(s.InstallDir);
@@ -84,14 +67,11 @@ public static class Installer
         report("Prüfe laufende Prozesse …", 5);
         EnsureNotRunning(inst);
 
-        report("Entpacke ZIP in sicheren Zwischenordner …", 15);
-        var stage = Extract(zipPath);
         try
         {
             var newDll = Path.Combine(stage, "iMorph.dll");
-            var newExe = Path.Combine(stage, "RuniMorph.exe");
-            if (!File.Exists(newDll) || !File.Exists(newExe))
-                throw new InvalidDataException("Das ZIP enthält nicht iMorph.dll und RuniMorph.exe – kein gültiges iMorph-Paket.");
+            if (!File.Exists(newDll))
+                throw new InvalidDataException("Das Paket enthält keine iMorph.dll.");
 
             report("Prüfe digitale Signatur der neuen iMorph.dll …", 30);
             if (!Trust.IsValid(newDll, out var err))
@@ -149,7 +129,7 @@ public static class Installer
                 var installedHash = VersionTools.Sha256File(Path.Combine(inst, "iMorph.dll"));
                 var stagedHash = VersionTools.Sha256File(newDll);
                 if (!installedHash.Equals(stagedHash, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Prüfsumme der installierten iMorph.dll stimmt nicht mit dem ZIP überein.");
+                    throw new IOException("Prüfsumme der installierten iMorph.dll stimmt nicht mit dem Download überein.");
 
                 s.InstalledVersion = version == "" ? "" : version;
                 s.InstalledDllSha256 = installedHash;
@@ -202,53 +182,6 @@ public static class Installer
         if (!dst.StartsWith(baseFull, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Unsicherer Zielpfad: " + rel);
         return dst;
-    }
-
-    // ---------------------------------------------------------------- Sicheres Entpacken
-
-    private static string Extract(string zipPath)
-    {
-        var root = Path.Combine(AppPaths.StagingDir, Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(root);
-        var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        try
-        {
-            using var z = ZipFile.OpenRead(zipPath);
-            if (z.Entries.Count > MaxEntries) throw new InvalidDataException("ZIP enthält zu viele Einträge.");
-
-            long total = 0;
-            foreach (var e in z.Entries)
-            {
-                var n = e.FullName.Replace('\\', '/');
-                if (n.EndsWith("/")) continue; // Ordnereintrag
-
-                var parts = n.Split('/');
-                if (n.StartsWith("/") || n.Contains(':') || parts.Any(p => p == ".." || p == "" || p == "."))
-                    throw new InvalidDataException("Unsicherer Pfad im ZIP (Path-Traversal-Schutz): " + e.FullName);
-
-                var dest = Path.GetFullPath(Path.Combine(rootFull, n.Replace('/', Path.DirectorySeparatorChar)));
-                if (!dest.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Unsicherer Pfad im ZIP (Path-Traversal-Schutz): " + e.FullName);
-
-                Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-                using var input = e.Open();
-                using var output = new FileStream(dest, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                var buf = new byte[81920];
-                int r;
-                while ((r = input.Read(buf, 0, buf.Length)) > 0)
-                {
-                    total += r;
-                    if (total > MaxTotal) throw new InvalidDataException("ZIP entpackt zu groß (Zip-Bomb-Schutz).");
-                    output.Write(buf, 0, r);
-                }
-            }
-            return root;
-        }
-        catch
-        {
-            TryDeleteDir(root);
-            throw;
-        }
     }
 
     // ---------------------------------------------------------------- Backups

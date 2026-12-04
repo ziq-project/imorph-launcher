@@ -15,9 +15,7 @@ public sealed class MainForm : Form
     private DarkProgress _prog = null!;
 
     private string _installedVersion = "", _installedHash = "";
-    private GhRelease? _release;          // neueres Release auf GitHub (nur gesetzt, wenn Update nötig)
-    private string? _manualZip;           // manuell gewählte ZIP
-    private string _manualVersion = "";
+    private Payload? _payload;            // neuere Version im Repo (nur gesetzt, wenn Update nötig)
     private bool _busy, _installFailed;
 
     public MainForm(bool noCheck)
@@ -133,7 +131,7 @@ public sealed class MainForm : Form
         B("iMorph starten", 508, 450, 228, 40, (_, _) => StartInjector());
         B("Backup wiederherstellen", 24, 498, 226, 36, async (_, _) => await RestoreClickAsync());
         B("Discord öffnen", 266, 498, 226, 36, (_, _) => OpenUrl(SourceProbe.DiscordUrl));
-        B("ZIP manuell wählen …", 508, 498, 228, 36, async (_, _) => await PickZipAsync());
+        B("Protokoll öffnen", 508, 498, 228, 36, (_, _) => OpenUrl(AppPaths.LogFile));
 
         _log = new TextBox
         {
@@ -215,8 +213,6 @@ public sealed class MainForm : Form
             "iMorph Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 
-    private bool HasPending => _manualZip != null || _release != null;
-
     // ------------------------------------------------------------------ Start-Ablauf
 
     private async Task OnShownAsync()
@@ -236,7 +232,7 @@ public sealed class MainForm : Form
         else
         {
             await CheckAsync();
-            if (_s.AutoInstall && _release != null) await InstallClickAsync(true);
+            if (_s.AutoInstall && _payload != null) await InstallClickAsync(true);
         }
 
         bool keepWindow = (ModifierKeys & Keys.Shift) == Keys.Shift;
@@ -252,7 +248,7 @@ public sealed class MainForm : Form
         SaveFromUi();
         RefreshInstalled();
 
-        if (!GitHubClient.IsValidRepo(_s.GitHubRepo))
+        if (!PayloadClient.IsValidRepo(_s.GitHubRepo))
         {
             SetStatus("Bitte ein GitHub-Repo im Format benutzer/repo eintragen.", Theme.Warn);
             return;
@@ -263,20 +259,21 @@ public sealed class MainForm : Form
         {
             SetStatus("Suche nach Updates …", Theme.Muted);
             SetProgress("Frage GitHub ab …", 0);
-            _release = null;
+            _payload = null;
 
-            var rel = await GitHubClient.GetLatestAsync(_s.GitHubRepo, CancellationToken.None);
-            _lblLatest.Text = rel.Version != "" ? rel.Version : rel.Tag;
-            Log.Info($"Release {rel.Tag}: {rel.AssetName} (SHA-256 {(rel.Sha256 ?? "nicht angegeben")})");
+            var pl = await PayloadClient.GetManifestAsync(_s.GitHubRepo, CancellationToken.None);
+            _lblLatest.Text = pl.Version;
+            Log.Info($"Version im Repo: {pl.Version} ({pl.Files.Count} Dateien)");
 
-            bool needsUpdate = _installedHash == "" || _installedVersion == "" ||
-                               (rel.Version != "" && VersionTools.Compare(rel.Version, _installedVersion) > 0);
+            bool needsUpdate = _installedHash == ""
+                || (_installedVersion != "" ? VersionTools.Compare(pl.Version, _installedVersion) > 0
+                                            : !_installedHash.Equals(pl.DllSha256, StringComparison.OrdinalIgnoreCase));
             if (needsUpdate)
             {
-                _release = rel;
+                _payload = pl;
                 SetStatus(_installedHash == ""
-                    ? $"Erstinstallation: Version {_lblLatest.Text} ist bereit."
-                    : $"Update verfügbar: {_lblLatest.Text}.", Theme.Ok);
+                    ? $"Erstinstallation: Version {pl.Version} ist bereit."
+                    : $"Update verfügbar: {pl.Version}.", Theme.Ok);
             }
             else SetStatus("iMorph ist aktuell.", Theme.Ok);
             SetProgress("", 0);
@@ -291,94 +288,55 @@ public sealed class MainForm : Form
         finally { SetBusy(false); }
     }
 
-    private async Task PickZipAsync()
-    {
-        using var dlg = new OpenFileDialog { Filter = "iMorph-ZIP (*.zip)|*.zip", Title = "iMorph-ZIP auswählen" };
-        if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        SetBusy(true);
-        try
-        {
-            var sha = await Task.Run(() => VersionTools.Sha256File(dlg.FileName));
-            Log.Info($"SHA-256 von {Path.GetFileName(dlg.FileName)}: {sha}");
-            _manualZip = dlg.FileName;
-            _manualVersion = VersionTools.FromFileName(dlg.FileName) ?? "";
-            _release = null;
-            _lblLatest.Text = (_manualVersion == "" ? "unbekannt" : _manualVersion) + " (gewählte ZIP)";
-            SetStatus("ZIP bereit. „Update installieren“ klicken.", Theme.Ok);
-        }
-        catch (Exception ex) { Fail("ZIP konnte nicht gelesen werden", ex); }
-        finally { SetBusy(false); }
-    }
-
     private async Task InstallClickAsync(bool silent)
     {
         if (_busy) return;
         SaveFromUi();
 
-        if (!HasPending)
+        if (_payload == null)
         {
             if (!silent)
-                MessageBox.Show(this, "Es liegt kein Update vor. Zuerst „Nach Updates suchen“ klicken oder eine ZIP manuell wählen.",
+                MessageBox.Show(this, "Es liegt kein Update vor. Zuerst „Nach Updates suchen“ klicken.",
                     "iMorph Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         SetBusy(true);
+        string? stage = null;
         try
         {
-            string zip, ver;
-            bool verified;
-            if (_manualZip != null)
-            {
-                zip = _manualZip; ver = _manualVersion; verified = false;
-            }
-            else
-            {
-                var rel = _release!;
-                SetStatus("Lade von GitHub …", Theme.Muted);
-                var progress = new Progress<(long Done, long Total)>(p =>
-                {
-                    int pct = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
-                    SetProgress($"Download: {p.Done / 1048576.0:F2} / {p.Total / 1048576.0:F2} MB", pct);
-                });
-                zip = await GitHubClient.DownloadAsync(rel, AppPaths.DownloadDir, progress, CancellationToken.None);
-                ver = rel.Version;
-                verified = rel.Sha256 != null;
-                Log.Info("Heruntergeladen: " + zip + (verified ? " (SHA-256 laut Release bestätigt)" : " (Release enthält keine SHA-256)"));
-            }
-
-            if (!File.Exists(zip)) throw new FileNotFoundException("ZIP nicht mehr vorhanden", zip);
-            var sha = await Task.Run(() => VersionTools.Sha256File(zip));
-            Log.Info($"SHA-256 {Path.GetFileName(zip)}: {sha}");
-
+            var pl = _payload;
             if (!silent)
             {
-                var integrity = verified
-                    ? "Integrität: SHA-256 stimmt mit dem GitHub-Release überein."
-                    : "Hinweis: Keine veröffentlichte Prüfsumme vorhanden. Geprüft wird nur die digitale Signatur der iMorph.dll.\nSHA-256: " + sha;
-                var msg = $"Version {(ver == "" ? "unbekannt" : ver)} installieren?\n\nVorher wird ein Backup angelegt. WoW und der Injector müssen beendet sein.\n\n{integrity}";
+                var msg = $"Version {pl.Version} installieren?\n\nVorher wird ein Backup angelegt. WoW und der Injector müssen beendet sein.";
                 if (MessageBox.Show(this, msg, "iMorph Launcher", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 {
-                    SetStatus("Installation abgebrochen – ZIP bleibt für später bereit.", Theme.Warn);
-                    SetProgress("", 0);
+                    SetStatus("Installation abgebrochen.", Theme.Warn);
                     return;
                 }
             }
-            else if (!verified)
+
+            SetStatus("Lade Update …", Theme.Muted);
+            var progress = new Progress<(long Done, long Total)>(p =>
             {
-                throw new InvalidOperationException("Automatische Installation nur mit veröffentlichter SHA-256 im Release. Bitte manuell installieren.");
-            }
+                int pct = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
+                SetProgress($"Download: {p.Done / 1048576.0:F2} / {p.Total / 1048576.0:F2} MB", pct);
+            });
+            stage = await PayloadClient.DownloadAsync(pl, progress, CancellationToken.None);
+            Log.Info("Download abgeschlossen, alle Prüfsummen stimmen mit dem Manifest überein.");
 
             SetStatus("Installiere …", Theme.Muted);
-            await Task.Run(() => Installer.Install(zip, ver, _s,
+            var toInstall = stage;
+            await Task.Run(() => Installer.Install(toInstall, pl.Version, _s,
                 (m, p) => SetProgress(m, p),
                 text => (bool)Invoke(new Func<bool>(() =>
                     MessageBox.Show(this, text, "iMorph Launcher", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes))));
+            stage = null; // vom Installer aufgeräumt
 
-            _release = null; _manualZip = null;
+            _payload = null;
             RefreshInstalled();
-            SetStatus($"Update auf {(ver == "" ? "neue Version" : ver)} erfolgreich installiert.", Theme.Ok);
-            Log.Info("Update installiert: " + ver);
+            SetStatus($"Update auf {pl.Version} erfolgreich installiert.", Theme.Ok);
+            Log.Info("Update installiert: " + pl.Version);
         }
         catch (OperationCanceledException)
         {
@@ -392,7 +350,11 @@ public sealed class MainForm : Form
             Fail("Update fehlgeschlagen", ex);
             RefreshInstalled();
         }
-        finally { SetBusy(false); }
+        finally
+        {
+            if (stage != null) { try { Directory.Delete(stage, true); } catch { } }
+            SetBusy(false);
+        }
     }
 
     private async Task RestoreClickAsync()

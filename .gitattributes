@@ -1,0 +1,6 @@
+# Dateien im payload-Ordner und die eingebettete EXE dürfen von Git nie verändert werden
+# (sonst stimmen die SHA-256-Prüfsummen im Manifest nicht mehr).
+payload/** -text
+Embedded/** -text
+*.dll binary
+*.exe binary
