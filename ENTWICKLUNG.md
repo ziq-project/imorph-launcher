@@ -35,7 +35,9 @@ Neue Versionen lässt du dir am einfachsten von Claude einspielen (ZIP geben, Da
 ## Bedienung des Launchers
 
 - Start: prüft (Standard) auf Updates und installiert sie ohne Rückfrage.
-- Haken in der Oberfläche: *Beim Start nach Updates suchen*, *Updates ohne Rückfrage installieren*, *iMorph automatisch starten* (Umschalttaste beim Start gedrückt halten = Fenster behalten).
+- Sichtbar für Endbenutzer: zwei Haken (*Beim Start nach Updates suchen*, *Updates ohne Rückfrage installieren*) und die Buttons *Nach Updates suchen*, *Update installieren*, *iMorph starten*.
+- Nicht in der Oberfläche, aber in `%LocalAppData%\iMorphLauncher\settings.json` änderbar: `GitHubRepo`, `AddonDir` (WoW-AddOn-Ordner statt Arbeitsordner), `AutoLaunch` (true = iMorph direkt nach dem Start/Update starten und Fenster schließen; Umschalttaste beim Start gedrückt halten = Fenster behalten).
+- Backups liegen in `%LocalAppData%\iMorphLauncher\backups\` (ein Button zum Wiederherstellen ist für Endbenutzer ausgeblendet).
 - `iMorph Launcher.exe --no-check` startet ohne Updateprüfung.
 - Ohne Internet oder bei GitHub-Problemen startet iMorph trotzdem mit der vorhandenen Version.
 - Beim ersten Start wird iMorph aus dem Repo installiert (Erstinstallation).

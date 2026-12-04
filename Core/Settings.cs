@@ -10,7 +10,8 @@ public sealed class Settings
     /// <summary>Arbeitsordner mit RuniMorph.exe + iMorph.dll (wird vom Starter selbst verwaltet).</summary>
     public string InstallDir { get; set; } = "";
     public string AddonDir { get; set; } = "";
-    public string GitHubRepo { get; set; } = "ziq-project/imorph-launcher";
+    public const string DefaultRepo = "ziq-project/imorph-launcher";
+    public string GitHubRepo { get; set; } = DefaultRepo;
     public bool CheckOnStart { get; set; } = true;
     public bool AutoInstall { get; set; } = true;
     public bool AutoLaunch { get; set; } = false;

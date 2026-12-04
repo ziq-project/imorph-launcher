@@ -10,8 +10,8 @@ public sealed class MainForm : Form
     private readonly List<Control> _lockable = new();
 
     private Label _lblInstalled = null!, _lblLatest = null!, _lblStatus = null!, _lblProgress = null!;
-    private TextBox _tbRepo = null!, _tbAddon = null!, _tbWork = null!, _log = null!;
-    private CheckBox _cbStart = null!, _cbAuto = null!, _cbLaunch = null!;
+    private TextBox _log = null!;
+    private CheckBox _cbStart = null!, _cbAuto = null!;
     private DarkProgress _prog = null!;
 
     private string _installedVersion = "", _installedHash = "";
@@ -23,7 +23,7 @@ public sealed class MainForm : Form
         _noCheck = noCheck;
         Text = "iMorph Launcher";
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(760, 670);
+        ClientSize = new Size(760, 480);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -90,7 +90,7 @@ public sealed class MainForm : Form
         header.Controls.Add(new Label
         {
             Left = 26, Top = 50, Width = 700, Height = 20, ForeColor = Theme.Muted,
-            Text = "Sucht Updates auf GitHub, installiert sie sicher und startet iMorph unverändert.",
+            Text = "Hält iMorph aktuell und startet es.",
         });
         header.Controls.Add(new Panel { Left = 0, Top = 74, Width = 760, Height = 2, BackColor = Theme.Accent });
 
@@ -107,35 +107,20 @@ public sealed class MainForm : Form
         Row(66, "Update-Status", out _lblStatus);
         _lblInstalled.Text = "–"; _lblLatest.Text = "–"; _lblStatus.Text = "Bereit.";
 
-        L("GitHub-Repo", 24, 206, 170, 24, Theme.Muted);
-        _tbRepo = T(200, 204, 536, _s.GitHubRepo);
+        _cbStart = C("Beim Start nach Updates suchen", 206, _s.CheckOnStart);
+        _cbAuto = C("Updates ohne Rückfrage installieren", 232, _s.AutoInstall);
 
-        L("AddOn-Ordner (optional)", 24, 242, 170, 24, Theme.Muted);
-        _tbAddon = T(200, 240, 440, _s.AddonDir);
-        B("Wählen …", 650, 238, 86, 30, (_, _) => PickAddon());
-
-        L("Arbeitsordner", 24, 278, 170, 24, Theme.Muted);
-        _tbWork = T(200, 276, 440, AppPaths.AppDir, readOnly: true);
-        B("Öffnen", 650, 274, 86, 30, (_, _) => OpenFolder(AppPaths.AppDir));
-
-        _cbStart = C("Beim Start nach Updates suchen", 316, _s.CheckOnStart);
-        _cbAuto = C("Updates ohne Rückfrage installieren", 342, _s.AutoInstall);
-        _cbLaunch = C("iMorph nach dem Start automatisch starten (Umschalttaste gedrückt halten = Fenster behalten)", 368, _s.AutoLaunch);
-
-        _prog = new DarkProgress { Left = 24, Top = 404, Width = 712, Height = 12 };
+        _prog = new DarkProgress { Left = 24, Top = 270, Width = 712, Height = 12 };
         Controls.Add(_prog);
-        _lblProgress = L("", 24, 420, 712, 22, Theme.Muted);
+        _lblProgress = L("", 24, 286, 712, 22, Theme.Muted);
 
-        B("Nach Updates suchen", 24, 450, 226, 40, async (_, _) => await CheckAsync());
-        B("Update installieren", 266, 450, 226, 40, async (_, _) => await InstallClickAsync(false), primary: true);
-        B("iMorph starten", 508, 450, 228, 40, (_, _) => StartInjector());
-        B("Backup wiederherstellen", 24, 498, 226, 36, async (_, _) => await RestoreClickAsync());
-        B("Discord öffnen", 266, 498, 226, 36, (_, _) => OpenUrl(SourceProbe.DiscordUrl));
-        B("Protokoll öffnen", 508, 498, 228, 36, (_, _) => OpenUrl(AppPaths.LogFile));
+        B("Nach Updates suchen", 24, 316, 226, 40, async (_, _) => await CheckAsync());
+        B("Update installieren", 266, 316, 226, 40, async (_, _) => await InstallClickAsync(false), primary: true);
+        B("iMorph starten", 508, 316, 228, 40, (_, _) => StartInjector());
 
         _log = new TextBox
         {
-            Left = 24, Top = 546, Width = 712, Height = 108, Multiline = true, ReadOnly = true,
+            Left = 24, Top = 372, Width = 712, Height = 92, Multiline = true, ReadOnly = true,
             ScrollBars = ScrollBars.Vertical, BackColor = Theme.Panel, ForeColor = Theme.Muted,
             BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f),
         };
@@ -160,27 +145,11 @@ public sealed class MainForm : Form
         foreach (var c in _lockable) c.Enabled = !busy;
     }
 
-    private void PickAddon()
-    {
-        using var dlg = new FolderBrowserDialog
-        {
-            Description = "WoW-AddOn-Ordner für iMorph (…\\Interface\\AddOns\\iMorph). Leer lassen = im Arbeitsordner.",
-            UseDescriptionForTitle = true,
-        };
-        if (Directory.Exists(_tbAddon.Text)) dlg.InitialDirectory = _tbAddon.Text;
-        if (dlg.ShowDialog(this) != DialogResult.OK) return;
-        _tbAddon.Text = dlg.SelectedPath;
-        SaveFromUi();
-    }
-
     private void SaveFromUi()
     {
         _s.InstallDir = AppPaths.AppDir;
-        _s.GitHubRepo = _tbRepo.Text.Trim();
-        _s.AddonDir = _tbAddon.Text.Trim();
         _s.CheckOnStart = _cbStart.Checked;
         _s.AutoInstall = _cbAuto.Checked;
-        _s.AutoLaunch = _cbLaunch.Checked;
         _s.Save();
     }
 
@@ -220,6 +189,7 @@ public sealed class MainForm : Form
         try
         {
             _s.InstallDir = AppPaths.AppDir;
+            if (!PayloadClient.IsValidRepo(_s.GitHubRepo)) _s.GitHubRepo = Settings.DefaultRepo;
             Embedded.EnsureInjector(AppPaths.AppDir);
         }
         catch (Exception ex) { Fail("Vorbereitung fehlgeschlagen", ex); }
