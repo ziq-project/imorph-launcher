@@ -1,0 +1,63 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+
+namespace iMorphUpdater;
+
+/// <summary>
+/// Die iMorph-Binaries enthalten keine brauchbare Versionsinfo (FileVersion = 1.0.0.0).
+/// Die echte Version steht nur im ZIP-Dateinamen, z. B. "iMorph-1.5.3431.60.1.71037.zip".
+/// Der Updater erkennt die installierte Version deshalb über den SHA-256 der iMorph.dll:
+/// bekannte Hashes (unten) + der beim letzten Update selbst gespeicherte Wert.
+/// </summary>
+public static class VersionTools
+{
+    private static readonly Regex ZipName = new(@"iMorph[-_ ]?v?(\d+(?:\.\d+){1,6})\.zip$", RegexOptions.IgnoreCase);
+
+    /// <summary>SHA-256 der iMorph.dll -> Version. Wurde aus dem bereitgestellten Paket berechnet.</summary>
+    public static readonly Dictionary<string, string> KnownDllHashes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["0d8af2210235f925bddb03145412ddcd73ac8177844da729b74a354f176280cb"] = "1.5.3431.60.1.71037",
+        ["45dc05a146422babf06af94f3d12e3a1b0ec51de4fb5f47e9ce61327524e6631"] = "1.5.3451.60.1.71139",
+    };
+
+    public static string? FromFileName(string path)
+    {
+        var m = ZipName.Match(Path.GetFileName(path));
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    public static int Compare(string a, string b)
+    {
+        var pa = a.Split('.').Select(x => long.TryParse(x, out var v) ? v : 0).ToArray();
+        var pb = b.Split('.').Select(x => long.TryParse(x, out var v) ? v : 0).ToArray();
+        for (int i = 0; i < Math.Max(pa.Length, pb.Length); i++)
+        {
+            long x = i < pa.Length ? pa[i] : 0, y = i < pb.Length ? pb[i] : 0;
+            if (x != y) return x.CompareTo(y);
+        }
+        return 0;
+    }
+
+    public static string Sha256File(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        return Convert.ToHexString(SHA256.HashData(fs)).ToLowerInvariant();
+    }
+
+    /// <summary>Liefert (Version, Hash). Version ist leer, wenn sie nicht sicher bekannt ist; Hash leer, wenn keine DLL vorhanden ist.</summary>
+    public static (string Version, string Hash) DetectInstalled(Settings s)
+    {
+        if (string.IsNullOrWhiteSpace(s.InstallDir)) return ("", "");
+        var dll = Path.Combine(s.InstallDir, "iMorph.dll");
+        if (!File.Exists(dll)) return ("", "");
+        string hash;
+        try { hash = Sha256File(dll); }
+        catch (Exception ex) { Log.Error("iMorph.dll nicht lesbar", ex); return ("", ""); }
+
+        if (KnownDllHashes.TryGetValue(hash, out var known)) return (known, hash);
+        if (!string.IsNullOrEmpty(s.InstalledVersion) &&
+            s.InstalledDllSha256.Equals(hash, StringComparison.OrdinalIgnoreCase))
+            return (s.InstalledVersion, hash);
+        return ("", hash);
+    }
+}
