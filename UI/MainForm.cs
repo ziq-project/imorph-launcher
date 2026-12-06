@@ -9,9 +9,10 @@ public sealed class MainForm : Form
     private readonly bool _noCheck;
     private readonly List<Control> _lockable = new();
 
-    private Label _lblInstalled = null!, _lblLatest = null!, _lblStatus = null!, _lblProgress = null!;
-    private TextBox _log = null!;
+    private Label _lblVersion = null!, _lblProgress = null!;
+    private StatusPill _pill = null!;
     private DarkProgress _prog = null!;
+    private string _latest = "";
 
     private string _installedVersion = "", _installedHash = "";
     private Payload? _payload;            // neuere Version im Repo (nur gesetzt, wenn Update nötig)
@@ -22,17 +23,17 @@ public sealed class MainForm : Form
         _noCheck = noCheck;
         Text = "iMorph Launcher";
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(760, 412);
+        ClientSize = new Size(620, 376);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
         Font = new Font("Segoe UI", 9.5f);
+        DoubleBuffered = true;
         try { if (Environment.ProcessPath is { } exe) Icon = Icon.ExtractAssociatedIcon(exe); } catch { /* Standard-Icon */ }
 
         BuildUi();
-        Log.Line += l => Ui(() => _log.AppendText(l + Environment.NewLine));
         Shown += async (_, _) => await OnShownAsync();
     }
 
@@ -44,83 +45,87 @@ public sealed class MainForm : Form
 
     // ------------------------------------------------------------------ UI-Aufbau
 
-    private Label L(string text, int x, int y, int w, int h = 22, Color? color = null)
+    protected override void OnPaintBackground(PaintEventArgs e)
     {
-        var l = new Label { Text = text, Left = x, Top = y, Width = w, Height = h, ForeColor = color ?? Theme.Text, AutoEllipsis = true };
+        var g = e.Graphics;
+        g.Clear(Theme.Bg);
+        // sanfter roter Schimmer oben in der Mitte
+        float w = ClientSize.Width * 1.5f, h = ClientSize.Height * 1.1f;
+        using var path = new System.Drawing.Drawing2D.GraphicsPath();
+        path.AddEllipse((ClientSize.Width - w) / 2f, -h / 2f, w, h);
+        using var br = new System.Drawing.Drawing2D.PathGradientBrush(path)
+        {
+            CenterColor = Color.FromArgb(46, 24, 34),
+            SurroundColors = new[] { Theme.Bg },
+        };
+        g.FillRectangle(br, ClientRectangle);
+    }
+
+    private static Bitmap? LoadLogo(int size)
+    {
+        try
+        {
+            using var st = typeof(MainForm).Assembly.GetManifestResourceStream("launcher.ico");
+            if (st == null) return null;
+            using var ico = new Icon(st, new Size(size, size));
+            return ico.ToBitmap();
+        }
+        catch { return null; }
+    }
+
+    private Label Center(string text, int y, int h, Font font, Color color)
+    {
+        var l = new Label
+        {
+            Text = text, Left = 0, Top = y, Width = ClientSize.Width, Height = h, Font = font, ForeColor = color,
+            BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleCenter, AutoEllipsis = true,
+        };
         Controls.Add(l);
         return l;
     }
 
-    private Button B(string text, int x, int y, int w, int h, EventHandler click, bool primary = false)
-    {
-        var b = Theme.MakeButton(text, primary);
-        b.SetBounds(x, y, w, h);
-        b.Click += click;
-        Controls.Add(b);
-        _lockable.Add(b);
-        return b;
-    }
-
-    private TextBox T(int x, int y, int w, string text, bool readOnly = false)
-    {
-        var t = Theme.MakeTextBox();
-        t.SetBounds(x, y, w, 26);
-        t.Text = text;
-        t.ReadOnly = readOnly;
-        Controls.Add(t);
-        return t;
-    }
-
-    private CheckBox C(string text, int y, bool value)
-    {
-        var c = new CheckBox { Left = 24, Top = y, Width = 600, Height = 24, ForeColor = Theme.Text, Text = text, Checked = value };
-        Controls.Add(c);
-        return c;
-    }
-
     private void BuildUi()
     {
-        var header = new Panel { Left = 0, Top = 0, Width = 760, Height = 76, BackColor = Theme.Panel };
-        Controls.Add(header);
-        header.Controls.Add(new Label
-        {
-            Left = 24, Top = 10, Width = 500, Height = 40, Font = new Font("Segoe UI Semibold", 22f),
-            ForeColor = Theme.Text, Text = "iMorph Launcher",
-        });
-        header.Controls.Add(new Label
-        {
-            Left = 26, Top = 50, Width = 700, Height = 20, ForeColor = Theme.Muted,
-            Text = "Hält iMorph aktuell und startet es.",
-        });
-        header.Controls.Add(new Panel { Left = 0, Top = 74, Width = 760, Height = 2, BackColor = Theme.Accent });
+        int cw = ClientSize.Width;
+        const int ContentW = 440;
+        int cx = (cw - ContentW) / 2;
 
-        var card = new Panel { Left = 24, Top = 90, Width = 712, Height = 100, BackColor = Theme.Panel };
-        Controls.Add(card);
-        void Row(int y, string caption, out Label value)
-        {
-            card.Controls.Add(new Label { Text = caption, Left = 16, Top = y, Width = 160, Height = 24, ForeColor = Theme.Muted });
-            value = new Label { Left = 180, Top = y, Width = 516, Height = 24, ForeColor = Theme.Text, AutoEllipsis = true, Font = new Font("Segoe UI Semibold", 9.5f) };
-            card.Controls.Add(value);
-        }
-        Row(10, "Installierte Version", out _lblInstalled);
-        Row(38, "Neueste verfügbare", out _lblLatest);
-        Row(66, "Update-Status", out _lblStatus);
-        _lblInstalled.Text = "–"; _lblLatest.Text = "–"; _lblStatus.Text = "Bereit.";
+        var logo = LoadLogo(128);
+        if (logo != null)
+            Controls.Add(new PictureBox
+            {
+                Image = logo, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Transparent,
+                Width = 104, Height = 104, Left = (cw - 104) / 2, Top = 22,
+            });
 
-        _prog = new DarkProgress { Left = 24, Top = 208, Width = 712, Height = 12 };
+        Center("iMorph", 130, 36, new Font("Segoe UI Semibold", 20f), Theme.Text);
+        _lblVersion = Center("–", 167, 24, new Font("Segoe UI", 11f), Theme.Muted);
+
+        _pill = new StatusPill { Top = 200 };
+        Controls.Add(_pill);
+        _pill.Set("Bereit.", Theme.Muted);
+
+        _prog = new DarkProgress { Left = cx, Top = 246, Width = ContentW, Height = 6 };
         Controls.Add(_prog);
-        _lblProgress = L("", 24, 224, 712, 22, Theme.Muted);
+        _lblProgress = Center("", 254, 20, new Font("Segoe UI", 9f), Theme.Muted);
 
-        B("Nach Updates suchen", 24, 254, 350, 44, async (_, _) => await CheckAndInstallAsync());
-        B("iMorph starten", 386, 254, 350, 44, (_, _) => StartInjector(), primary: true);
+        var start = new RoundButton { Text = "iMorph starten", Left = cx, Top = 282, Width = ContentW, Height = 50 };
+        start.Click += (_, _) => StartInjector();
+        Controls.Add(start);
+        _lockable.Add(start);
 
-        _log = new TextBox
+        var link = new Label
         {
-            Left = 24, Top = 312, Width = 712, Height = 88, Multiline = true, ReadOnly = true,
-            ScrollBars = ScrollBars.Vertical, BackColor = Theme.Panel, ForeColor = Theme.Muted,
-            BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f),
+            Text = "Nach Updates suchen", Left = 0, Top = 342, Width = cw, Height = 22,
+            ForeColor = Color.FromArgb(154, 160, 172), BackColor = Color.Transparent,
+            TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.Hand,
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Underline),
         };
-        Controls.Add(_log);
+        link.Click += async (_, _) => { if (!_busy) await CheckAndInstallAsync(); };
+        link.MouseEnter += (_, _) => link.ForeColor = Theme.Text;
+        link.MouseLeave += (_, _) => link.ForeColor = Color.FromArgb(154, 160, 172);
+        Controls.Add(link);
+        _lockable.Add(link);
     }
 
     // ------------------------------------------------------------------ Hilfsfunktionen
@@ -131,7 +136,7 @@ public sealed class MainForm : Form
         if (InvokeRequired) BeginInvoke(a); else a();
     }
 
-    private void SetStatus(string text, Color color) => Ui(() => { _lblStatus.Text = text; _lblStatus.ForeColor = color; });
+    private void SetStatus(string text, Color color) => Ui(() => _pill.Set(text, color));
 
     private void SetProgress(string text, int pct) => Ui(() => { _lblProgress.Text = text; _prog.Value = pct; });
 
@@ -150,9 +155,14 @@ public sealed class MainForm : Form
     private void RefreshInstalled()
     {
         (_installedVersion, _installedHash) = VersionTools.DetectInstalled(_s);
-        _lblInstalled.Text = _installedHash == ""
-            ? "noch nicht installiert"
-            : _installedVersion == "" ? $"unbekannt (iMorph.dll {_installedHash[..8]}…)" : _installedVersion;
+        ShowVersion();
+    }
+
+    private void ShowVersion()
+    {
+        _lblVersion.Text = _installedHash == ""
+            ? (_latest != "" ? _latest : "noch nicht installiert")
+            : _installedVersion == "" ? $"unbekannte Version ({_installedHash[..8]}…)" : _installedVersion;
     }
 
     private static void OpenUrl(string url)
@@ -271,7 +281,7 @@ public sealed class MainForm : Form
             _payload = null;
 
             var pl = await PayloadClient.GetManifestAsync(_s.GitHubRepo, CancellationToken.None);
-            _lblLatest.Text = pl.Version;
+            _latest = pl.Version; Ui(ShowVersion);
             Log.Info($"Version im Repo: {pl.Version} ({pl.Files.Count} Dateien)");
 
             bool needsUpdate = _installedHash == ""
@@ -290,7 +300,7 @@ public sealed class MainForm : Form
         catch (Exception ex)
         {
             Log.Error("Updateprüfung nicht möglich", ex);
-            _lblLatest.Text = "nicht ermittelbar";
+            _latest = "";
             SetStatus("Updateprüfung nicht möglich: " + ex.Message, Theme.Warn);
             SetProgress("", 0);
         }

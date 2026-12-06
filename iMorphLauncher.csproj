@@ -23,6 +23,7 @@
   <ItemGroup>
     <!-- Originale, unveränderte RuniMorph.exe (SHA-256 wird zur Laufzeit geprüft) -->
     <EmbeddedResource Include="Embedded\RuniMorph.exe" LogicalName="RuniMorph.exe" />
+    <EmbeddedResource Include="Assets\iMorphLauncher.ico" LogicalName="launcher.ico" />
   </ItemGroup>
 
 </Project>
