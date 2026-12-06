@@ -42,7 +42,7 @@ Der Launcher prüft bei der Updateprüfung auch, ob es einen neueren **Launcher*
 - Ist die Version im Tag höher als die der laufenden EXE, wird die neue geladen und gegen die von GitHub gelieferte SHA-256 des Assets geprüft. Fehlt diese, wird das Release ignoriert.
 - Erst danach: laufende EXE → `.old` umbenennen, neue EXE an ihren Platz, neue Instanz starten (`--after-update`), alte beendet sich, die neue löscht `.old`. Bei jedem Fehler wird zurückgerollt.
 - Schleifenschutz: Nach einem Update wird nicht erneut geprüft (`--after-update`), und dieselbe Version wird nie zweimal installiert (`LauncherUpdatedTo` in `settings.json`).
-- Mit „Updates ohne Rückfrage installieren“ läuft das still, sonst fragt der Launcher vorher.
+- Das läuft immer still, ohne Rückfrage.
 - Neue Launcher-Version veröffentlichen: *Actions → Build iMorph Launcher → Run workflow* mit Tag `launcher-v1.2.0` (immer höher als die letzte). Ein falsch benannter Tag bricht den Build ab.
 - Gilt erst für Launcher ab dieser Version; ältere EXE-Dateien müssen einmal manuell ersetzt werden.
 - **Sicherheit:** Wer in dein Repo Releases veröffentlichen kann, kann damit Programme auf allen Rechnern ausführen. Aktiviere für dein GitHub-Konto unbedingt die Zwei-Faktor-Anmeldung und gib keine Tokens weiter.
@@ -50,8 +50,8 @@ Der Launcher prüft bei der Updateprüfung auch, ob es einen neueren **Launcher*
 
 ## Bedienung des Launchers
 
-- Start: prüft (Standard) auf Updates und installiert sie ohne Rückfrage.
-- Sichtbar für Endbenutzer: zwei Haken (*Beim Start nach Updates suchen*, *Updates ohne Rückfrage installieren*) und die Buttons *Nach Updates suchen*, *Update installieren*, *iMorph starten*.
+- Start: prüft immer auf Updates (Launcher und iMorph) und installiert sie automatisch ohne Rückfrage. Ist iMorph/WoW noch offen, wartet das Update und der Launcher meldet es kurz im Status; nach dem Beenden genügt ein Klick auf *Nach Updates suchen*.
+- Sichtbar für Endbenutzer: Versionsanzeige mit Status, Fortschritt, Protokollfeld und die Buttons *Nach Updates suchen* (sucht und installiert) und *iMorph starten*.
 - Nicht in der Oberfläche, aber in `%LocalAppData%\iMorphLauncher\settings.json` änderbar: `GitHubRepo`, `AddonDir` (WoW-AddOn-Ordner statt Arbeitsordner), `AutoLaunch` (true = iMorph direkt nach dem Start/Update starten und Fenster schließen; Umschalttaste beim Start gedrückt halten = Fenster behalten).
 - Backups liegen in `%LocalAppData%\iMorphLauncher\backups\` (ein Button zum Wiederherstellen ist für Endbenutzer ausgeblendet).
 - `iMorph Launcher.exe --no-check` startet ohne Updateprüfung.

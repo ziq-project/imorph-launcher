@@ -24,6 +24,12 @@ public sealed record BackupInfo(string Dir, Manifest Manifest)
         $"{Manifest.Created:yyyy-MM-dd HH:mm}  –  Version {(Manifest.Version == "" ? "unbekannt" : Manifest.Version)}  (vor Update auf {(Manifest.NewVersion == "" ? "unbekannt" : Manifest.NewVersion)})";
 }
 
+/// <summary>Update ist vorübergehend blockiert (iMorph/WoW läuft noch) – kein Fehler im eigentlichen Sinn.</summary>
+public sealed class UpdateBlockedException : InvalidOperationException
+{
+    public UpdateBlockedException(string message) : base(message) { }
+}
+
 public static class Installer
 {
     private const int KeepBackups = 10;
@@ -34,7 +40,7 @@ public static class Installer
         foreach (var p in Process.GetProcessesByName("RuniMorph"))
         {
             p.Dispose();
-            throw new InvalidOperationException("Der Injector (RuniMorph.exe) läuft noch. Bitte zuerst beenden.");
+            throw new UpdateBlockedException("Der Injector (RuniMorph.exe) läuft noch. Bitte zuerst beenden.");
         }
         foreach (var name in new[] { "iMorph.dll", "RuniMorph.exe" })
         {
@@ -46,7 +52,7 @@ public static class Installer
             }
             catch (IOException)
             {
-                throw new InvalidOperationException(name + " ist gesperrt – läuft WoW noch mit iMorph? Bitte WoW und den Injector beenden.");
+                throw new UpdateBlockedException(name + " ist gesperrt – läuft WoW noch mit iMorph? Bitte WoW und den Injector beenden.");
             }
             catch (UnauthorizedAccessException)
             {

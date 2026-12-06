@@ -11,7 +11,6 @@ public sealed class MainForm : Form
 
     private Label _lblInstalled = null!, _lblLatest = null!, _lblStatus = null!, _lblProgress = null!;
     private TextBox _log = null!;
-    private CheckBox _cbStart = null!, _cbAuto = null!;
     private DarkProgress _prog = null!;
 
     private string _installedVersion = "", _installedHash = "";
@@ -23,7 +22,7 @@ public sealed class MainForm : Form
         _noCheck = noCheck;
         Text = "iMorph Launcher";
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(760, 480);
+        ClientSize = new Size(760, 412);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -108,20 +107,16 @@ public sealed class MainForm : Form
         Row(66, "Update-Status", out _lblStatus);
         _lblInstalled.Text = "–"; _lblLatest.Text = "–"; _lblStatus.Text = "Bereit.";
 
-        _cbStart = C("Beim Start nach Updates suchen", 206, _s.CheckOnStart);
-        _cbAuto = C("Updates ohne Rückfrage installieren", 232, _s.AutoInstall);
-
-        _prog = new DarkProgress { Left = 24, Top = 270, Width = 712, Height = 12 };
+        _prog = new DarkProgress { Left = 24, Top = 208, Width = 712, Height = 12 };
         Controls.Add(_prog);
-        _lblProgress = L("", 24, 286, 712, 22, Theme.Muted);
+        _lblProgress = L("", 24, 224, 712, 22, Theme.Muted);
 
-        B("Nach Updates suchen", 24, 316, 226, 40, async (_, _) => await CheckAsync());
-        B("Update installieren", 266, 316, 226, 40, async (_, _) => await InstallClickAsync(false), primary: true);
-        B("iMorph starten", 508, 316, 228, 40, (_, _) => StartInjector());
+        B("Nach Updates suchen", 24, 254, 350, 44, async (_, _) => await CheckAndInstallAsync());
+        B("iMorph starten", 386, 254, 350, 44, (_, _) => StartInjector(), primary: true);
 
         _log = new TextBox
         {
-            Left = 24, Top = 372, Width = 712, Height = 92, Multiline = true, ReadOnly = true,
+            Left = 24, Top = 312, Width = 712, Height = 88, Multiline = true, ReadOnly = true,
             ScrollBars = ScrollBars.Vertical, BackColor = Theme.Panel, ForeColor = Theme.Muted,
             BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 8.5f),
         };
@@ -149,8 +144,6 @@ public sealed class MainForm : Form
     private void SaveFromUi()
     {
         _s.InstallDir = AppPaths.AppDir;
-        _s.CheckOnStart = _cbStart.Checked;
-        _s.AutoInstall = _cbAuto.Checked;
         _s.Save();
     }
 
@@ -200,12 +193,10 @@ public sealed class MainForm : Form
         _ = Task.Run(SelfUpdater.CleanupOld);
 
         if (_noCheck) SetStatus("Start ohne Updateprüfung (--no-check).", Theme.Muted);
-        else if (!_s.CheckOnStart) SetStatus("Updateprüfung beim Start ist deaktiviert.", Theme.Muted);
         else
         {
-            await CheckAsync();
+            await CheckAndInstallAsync();
             if (_restarting) return;
-            if (_s.AutoInstall && _payload != null) await InstallClickAsync(true);
         }
 
         bool keepWindow = (ModifierKeys & Keys.Shift) == Keys.Shift;
@@ -232,11 +223,6 @@ public sealed class MainForm : Form
                 return false;
             }
             Log.Info($"Neue Launcher-Version {rel.Version} (aktuell {SelfUpdater.CurrentVersion}).");
-
-            if (!_s.AutoInstall &&
-                MessageBox.Show(this, $"Eine neue Version des Launchers ({rel.Version}) ist verfügbar. Jetzt aktualisieren?\n\nDer Launcher startet danach neu.",
-                    "iMorph Launcher", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-                return false;
 
             SetStatus($"Aktualisiere Launcher auf {rel.Version} …", Theme.Muted);
             var progress = new Progress<(long Done, long Total)>(p =>
@@ -311,33 +297,27 @@ public sealed class MainForm : Form
         finally { SetBusy(false); }
     }
 
-    private async Task InstallClickAsync(bool silent)
+    /// <summary>Sucht nach Updates (Launcher und iMorph) und installiert sie automatisch.</summary>
+    private async Task CheckAndInstallAsync()
     {
         if (_busy) return;
-        SaveFromUi();
+        _installFailed = false;
+        await CheckAsync();
+        if (_restarting || _payload == null) return;
+        await InstallPendingAsync();
+    }
 
-        if (_payload == null)
-        {
-            if (!silent)
-                MessageBox.Show(this, "Es liegt kein Update vor. Zuerst „Nach Updates suchen“ klicken.",
-                    "iMorph Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
+    private async Task InstallPendingAsync()
+    {
+        if (_busy || _payload == null) return;
+        SaveFromUi();
 
         SetBusy(true);
         string? stage = null;
         try
         {
             var pl = _payload;
-            if (!silent)
-            {
-                var msg = $"Version {pl.Version} installieren?\n\nVorher wird ein Backup angelegt. WoW und der Injector müssen beendet sein.";
-                if (MessageBox.Show(this, msg, "iMorph Launcher", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-                {
-                    SetStatus("Installation abgebrochen.", Theme.Warn);
-                    return;
-                }
-            }
+            Installer.EnsureNotRunning(Path.GetFullPath(_s.InstallDir));   // früh abbrechen, bevor etwas geladen wird
 
             SetStatus("Lade Update …", Theme.Muted);
             var progress = new Progress<(long Done, long Total)>(p =>
@@ -360,6 +340,13 @@ public sealed class MainForm : Form
             RefreshInstalled();
             SetStatus($"Update auf {pl.Version} erfolgreich installiert.", Theme.Ok);
             Log.Info("Update installiert: " + pl.Version);
+        }
+        catch (UpdateBlockedException ex)
+        {
+            _installFailed = true;
+            Log.Info("Update wartet: " + ex.Message);
+            SetStatus("Update wartet – bitte WoW und iMorph beenden, dann „Nach Updates suchen“.", Theme.Warn);
+            SetProgress("", 0);
         }
         catch (OperationCanceledException)
         {

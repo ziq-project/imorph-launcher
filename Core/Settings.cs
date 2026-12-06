@@ -12,8 +12,6 @@ public sealed class Settings
     public string AddonDir { get; set; } = "";
     public const string DefaultRepo = "ziq-project/imorph-launcher";
     public string GitHubRepo { get; set; } = DefaultRepo;
-    public bool CheckOnStart { get; set; } = true;
-    public bool AutoInstall { get; set; } = true;
     public bool AutoLaunch { get; set; } = false;
     /// <summary>Zuletzt per Selbstupdate installierte Launcher-Version (verhindert Update-Schleifen).</summary>
     public string LauncherUpdatedTo { get; set; } = "";
