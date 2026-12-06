@@ -27,12 +27,26 @@ Neue Versionen lässt du dir am einfachsten von Claude einspielen (ZIP geben, Da
 ## Launcher bauen und veröffentlichen
 
 1. **Lokal:** .NET 10 SDK installieren, `build.bat` starten → `dist\iMorph Launcher.exe` (einzelne Datei, keine Runtime nötig).
-2. **Über GitHub:** *Actions → Build iMorph Launcher → Run workflow*, im Feld „Release-Tag“ z. B. `launcher-v1.0.0` eintragen. Die fertige `iMorph-Launcher.exe` erscheint unter *Releases*, dort laden sie die Endbenutzer. Ohne Tag entsteht nur ein Artifact. Auch ein gepushter Tag `launcher-v…` löst den Build aus.
+2. **Über GitHub:** *Actions → Build iMorph Launcher → Run workflow*, im Feld „Release-Tag“ z. B. `launcher-v1.1.0` eintragen (Format `launcher-vX.Y.Z` ist Pflicht). Die fertige `iMorph-Launcher.exe` erscheint unter *Releases*, dort laden sie die Endbenutzer. Ohne Tag entsteht nur ein Artifact. Auch ein gepushter Tag `launcher-v…` löst den Build aus.
 3. **Pushen:** `push-to-github.bat` im Projektordner (Git for Windows nötig; Anmeldung über den Browser, kein Token im Projekt).
 
 Das Icon (`Assets/iMorphLauncher.ico`, 16–256 px) ist als Programm-Icon der EXE und als Fenster-Icon eingebunden. Zeigt Windows nach dem Austausch noch das alte Icon, liegt das am Icon-Cache (Explorer neu starten oder Verknüpfung neu anlegen).
 
 `.gitattributes` verhindert, dass Git Zeilenenden in `payload/` oder `Embedded/` verändert – das würde die Prüfsummen ungültig machen.
+
+## Selbstaktualisierung des Launchers
+
+Der Launcher prüft bei der Updateprüfung auch, ob es einen neueren **Launcher** gibt, und ersetzt sich dann selbst:
+
+- Gesucht werden Releases mit Tag **`launcher-vX.Y.Z`**, die das Asset **`iMorph-Launcher.exe`** enthalten (genau das erzeugt der GitHub-Workflow). Die Version im Tag wird beim Build automatisch in die EXE geschrieben (`-p:Version=…`), nur so stimmen Tag und installierte Version überein.
+- Ist die Version im Tag höher als die der laufenden EXE, wird die neue geladen und gegen die von GitHub gelieferte SHA-256 des Assets geprüft. Fehlt diese, wird das Release ignoriert.
+- Erst danach: laufende EXE → `.old` umbenennen, neue EXE an ihren Platz, neue Instanz starten (`--after-update`), alte beendet sich, die neue löscht `.old`. Bei jedem Fehler wird zurückgerollt.
+- Schleifenschutz: Nach einem Update wird nicht erneut geprüft (`--after-update`), und dieselbe Version wird nie zweimal installiert (`LauncherUpdatedTo` in `settings.json`).
+- Mit „Updates ohne Rückfrage installieren“ läuft das still, sonst fragt der Launcher vorher.
+- Neue Launcher-Version veröffentlichen: *Actions → Build iMorph Launcher → Run workflow* mit Tag `launcher-v1.2.0` (immer höher als die letzte). Ein falsch benannter Tag bricht den Build ab.
+- Gilt erst für Launcher ab dieser Version; ältere EXE-Dateien müssen einmal manuell ersetzt werden.
+- **Sicherheit:** Wer in dein Repo Releases veröffentlichen kann, kann damit Programme auf allen Rechnern ausführen. Aktiviere für dein GitHub-Konto unbedingt die Zwei-Faktor-Anmeldung und gib keine Tokens weiter.
+- Liegt die EXE in einem geschützten Ordner (z. B. „Programme“), schlägt der Austausch fehl; der Launcher läuft dann mit der alten Version weiter und schreibt es ins Protokoll.
 
 ## Bedienung des Launchers
 

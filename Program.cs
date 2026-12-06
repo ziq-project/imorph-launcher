@@ -7,7 +7,12 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
-        using var mutex = new Mutex(true, "iMorphUpdater.SingleInstance", out bool created);
+        // Nach einem Selbstupdate startet die neue Instanz, während die alte noch beendet wird: kurz warten.
+        bool afterUpdate = args.Any(a => a.Equals("--after-update", StringComparison.OrdinalIgnoreCase));
+        using var mutex = new Mutex(false, "iMorphLauncher.SingleInstance");
+        bool created;
+        try { created = mutex.WaitOne(afterUpdate ? 15000 : 0); }
+        catch (AbandonedMutexException) { created = true; }
         if (!created)
         {
             MessageBox.Show("Der iMorph Launcher läuft bereits.", "iMorph Launcher",
@@ -23,6 +28,7 @@ internal static class Program
         };
 
         bool noCheck = args.Any(a => a.Equals("--no-check", StringComparison.OrdinalIgnoreCase));
-        Application.Run(new MainForm(noCheck));
+        try { Application.Run(new MainForm(noCheck)); }
+        finally { try { mutex.ReleaseMutex(); } catch { } }
     }
 }

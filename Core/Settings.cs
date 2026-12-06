@@ -15,6 +15,8 @@ public sealed class Settings
     public bool CheckOnStart { get; set; } = true;
     public bool AutoInstall { get; set; } = true;
     public bool AutoLaunch { get; set; } = false;
+    /// <summary>Zuletzt per Selbstupdate installierte Launcher-Version (verhindert Update-Schleifen).</summary>
+    public string LauncherUpdatedTo { get; set; } = "";
     public string InstalledVersion { get; set; } = "";
     public string InstalledDllSha256 { get; set; } = "";
 

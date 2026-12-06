@@ -10,6 +10,7 @@ Ein Programm, das iMorph aktuell hält und startet.
 
 ## Hinweise
 
+- Der Launcher aktualisiert sich bei neuen Versionen selbst und startet dann neu.
 - Ohne Internetverbindung startet der Launcher mit der vorhandenen Version.
 - Meldet Windows SmartScreen eine unbekannte App, ist das bei neuen, nicht signierten Programmen normal.
 - Bei Problemen hilft das Protokoll unter `%LocalAppData%\iMorphLauncher\updater.log`.

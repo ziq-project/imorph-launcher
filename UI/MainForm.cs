@@ -16,7 +16,7 @@ public sealed class MainForm : Form
 
     private string _installedVersion = "", _installedHash = "";
     private Payload? _payload;            // neuere Version im Repo (nur gesetzt, wenn Update nötig)
-    private bool _busy, _installFailed;
+    private bool _busy, _installFailed, _restarting;
 
     public MainForm(bool noCheck)
     {
@@ -196,13 +196,15 @@ public sealed class MainForm : Form
         catch (Exception ex) { Fail("Vorbereitung fehlgeschlagen", ex); }
 
         RefreshInstalled();
-        Log.Info("iMorph Launcher gestartet.");
+        Log.Info($"iMorph Launcher {SelfUpdater.CurrentVersion} gestartet.");
+        _ = Task.Run(SelfUpdater.CleanupOld);
 
         if (_noCheck) SetStatus("Start ohne Updateprüfung (--no-check).", Theme.Muted);
         else if (!_s.CheckOnStart) SetStatus("Updateprüfung beim Start ist deaktiviert.", Theme.Muted);
         else
         {
             await CheckAsync();
+            if (_restarting) return;
             if (_s.AutoInstall && _payload != null) await InstallClickAsync(true);
         }
 
@@ -211,6 +213,54 @@ public sealed class MainForm : Form
         {
             if (StartInjector()) Close();
         }
+    }
+
+    /// <summary>Aktualisiert den Launcher selbst. Gibt true zurück, wenn die neue Version gestartet wurde (dieses Fenster schließt sich).</summary>
+    private async Task<bool> SelfUpdateAsync()
+    {
+        if (_busy || SelfUpdater.StartedAfterUpdate || Environment.ProcessPath == null) return false;
+
+        SetBusy(true);
+        try
+        {
+            SetStatus("Prüfe Launcher-Version …", Theme.Muted);
+            var rel = await SelfUpdater.GetLatestAsync(_s.GitHubRepo, CancellationToken.None);
+            if (rel == null || VersionTools.Compare(rel.Version, SelfUpdater.CurrentVersion) <= 0) return false;
+            if (_s.LauncherUpdatedTo == rel.Version)
+            {
+                Log.Info($"Launcher {rel.Version} wurde bereits installiert – kein erneutes Update.");
+                return false;
+            }
+            Log.Info($"Neue Launcher-Version {rel.Version} (aktuell {SelfUpdater.CurrentVersion}).");
+
+            if (!_s.AutoInstall &&
+                MessageBox.Show(this, $"Eine neue Version des Launchers ({rel.Version}) ist verfügbar. Jetzt aktualisieren?\n\nDer Launcher startet danach neu.",
+                    "iMorph Launcher", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return false;
+
+            SetStatus($"Aktualisiere Launcher auf {rel.Version} …", Theme.Muted);
+            var progress = new Progress<(long Done, long Total)>(p =>
+            {
+                int pct = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
+                SetProgress($"Launcher-Update: {p.Done / 1048576.0:F1} / {p.Total / 1048576.0:F1} MB", pct);
+            });
+            var newExe = await SelfUpdater.DownloadAsync(rel, progress, CancellationToken.None);
+
+            _s.LauncherUpdatedTo = rel.Version;
+            _s.Save();
+            SelfUpdater.SwapAndRestart(newExe);
+            Log.Info("Launcher ersetzt, Neustart.");
+            _restarting = true;
+            Close();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Launcher-Update nicht möglich (wird übersprungen)", ex);
+            SetProgress("", 0);
+            return false;
+        }
+        finally { if (!_restarting) SetBusy(false); }
     }
 
     private async Task CheckAsync()
@@ -224,6 +274,8 @@ public sealed class MainForm : Form
             SetStatus("Bitte ein GitHub-Repo im Format benutzer/repo eintragen.", Theme.Warn);
             return;
         }
+
+        if (await SelfUpdateAsync()) return;
 
         SetBusy(true);
         try
