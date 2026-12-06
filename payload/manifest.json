@@ -1,9 +1,9 @@
 {
-  "version": "1.5.3521.60.1.71139",
+  "version": "1.5.3531.60.1.71309",
   "files": [
     {
       "path": "iMorph.dll",
-      "sha256": "d297b279933a882a84aae50b7c6d1ca8a8f4c1ea7b0d5dad8be995d061a10df7",
+      "sha256": "027c9f61741c78e4fba8d8178a3a238928822164db148a04f791a7453278333c",
       "size": 351448
     },
     {
