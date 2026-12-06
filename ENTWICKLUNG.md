@@ -30,6 +30,8 @@ Neue Versionen lässt du dir am einfachsten von Claude einspielen (ZIP geben, Da
 2. **Über GitHub:** *Actions → Build iMorph Launcher → Run workflow*, im Feld „Release-Tag“ z. B. `launcher-v1.0.0` eintragen. Die fertige `iMorph-Launcher.exe` erscheint unter *Releases*, dort laden sie die Endbenutzer. Ohne Tag entsteht nur ein Artifact. Auch ein gepushter Tag `launcher-v…` löst den Build aus.
 3. **Pushen:** `push-to-github.bat` im Projektordner (Git for Windows nötig; Anmeldung über den Browser, kein Token im Projekt).
 
+Das Icon (`Assets/iMorphLauncher.ico`, 16–256 px) ist als Programm-Icon der EXE und als Fenster-Icon eingebunden. Zeigt Windows nach dem Austausch noch das alte Icon, liegt das am Icon-Cache (Explorer neu starten oder Verknüpfung neu anlegen).
+
 `.gitattributes` verhindert, dass Git Zeilenenden in `payload/` oder `Embedded/` verändert – das würde die Prüfsummen ungültig machen.
 
 ## Bedienung des Launchers

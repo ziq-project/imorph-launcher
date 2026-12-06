@@ -30,6 +30,7 @@ public sealed class MainForm : Form
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
         Font = new Font("Segoe UI", 9.5f);
+        try { if (Environment.ProcessPath is { } exe) Icon = Icon.ExtractAssociatedIcon(exe); } catch { /* Standard-Icon */ }
 
         BuildUi();
         Log.Line += l => Ui(() => _log.AppendText(l + Environment.NewLine));

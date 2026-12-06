@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>iMorph Launcher</AssemblyName>
+    <ApplicationIcon>Assets\iMorphLauncher.ico</ApplicationIcon>
     <RootNamespace>iMorphUpdater</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <Version>2.0.0</Version>
