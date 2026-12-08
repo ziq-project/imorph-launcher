@@ -1,4 +1,4 @@
-# iMorph Launcher
+# iMorph Launcher (WoW Forever)
 
 Ein Programm, das iMorph aktuell hält und startet.
 
