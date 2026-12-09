@@ -9,6 +9,7 @@ git config user.name >nul 2>&1 || git config user.name "ziq-project"
 git config user.email >nul 2>&1 || git config user.email "ziq-project@users.noreply.github.com"
 git add -A
 git commit -m "iMorph Launcher"
+git pull --rebase -X theirs origin main
 git push -u origin main
 echo.
 echo Fertig. Bei Fehlern bitte die Meldung oben ansehen.
