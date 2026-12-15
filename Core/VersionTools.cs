@@ -21,6 +21,7 @@ public static class VersionTools
         ["d297b279933a882a84aae50b7c6d1ca8a8f4c1ea7b0d5dad8be995d061a10df7"] = "1.5.3521.60.1.71139",
         ["027c9f61741c78e4fba8d8178a3a238928822164db148a04f791a7453278333c"] = "1.5.3531.60.1.71309",
         ["e82ea773a6086123588ae03a56a3b1556119a635bc93f4766d818d5606d1e91f"] = "1.5.3541.60.1.71346",
+        ["41c1291c4596368faf6e2ffd5d7a63852f05041f5b4a4eb239759dd260b59067"] = "1.5.3771.60.1.71427",
     };
 
     public static string? FromFileName(string path)
