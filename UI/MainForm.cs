@@ -403,7 +403,7 @@ public sealed class MainForm : Form
         finally { SetBusy(false); }
     }
 
-    private const int AutoCloseSeconds = 10;
+    private const int AutoCloseSeconds = 8;
     private System.Windows.Forms.Timer? _closeTimer;
 
     /// <summary>Schließt den Launcher einige Sekunden nach dem Start von iMorph (Injektion läuft im Hintergrund).</summary>
