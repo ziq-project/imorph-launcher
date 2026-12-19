@@ -23,7 +23,7 @@ public sealed class MainForm : Form
         _noCheck = noCheck;
         Text = "iMorph Launcher";
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(620, 376);
+        ClientSize = new Size(620, 350);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -113,19 +113,6 @@ public sealed class MainForm : Form
         start.Click += (_, _) => { if (StartInjector()) BeginAutoClose(); };
         Controls.Add(start);
         _lockable.Add(start);
-
-        var link = new Label
-        {
-            Text = "Nach Updates suchen", Left = 0, Top = 342, Width = cw, Height = 22,
-            ForeColor = Color.FromArgb(154, 160, 172), BackColor = Color.Transparent,
-            TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.Hand,
-            Font = new Font("Segoe UI", 9.5f, FontStyle.Underline),
-        };
-        link.Click += async (_, _) => { if (!_busy) await CheckAndInstallAsync(); };
-        link.MouseEnter += (_, _) => link.ForeColor = Theme.Text;
-        link.MouseLeave += (_, _) => link.ForeColor = Color.FromArgb(154, 160, 172);
-        Controls.Add(link);
-        _lockable.Add(link);
     }
 
     // ------------------------------------------------------------------ Hilfsfunktionen
@@ -355,7 +342,7 @@ public sealed class MainForm : Form
         {
             _installFailed = true;
             Log.Info("Update wartet: " + ex.Message);
-            SetStatus("Update wartet – bitte WoW und iMorph beenden, dann „Nach Updates suchen“.", Theme.Warn);
+            SetStatus("Update wartet – bitte WoW und iMorph beenden und den Launcher neu starten.", Theme.Warn);
             SetProgress("", 0);
         }
         catch (OperationCanceledException)
