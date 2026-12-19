@@ -110,7 +110,7 @@ public sealed class MainForm : Form
         _lblProgress = Center("", 254, 20, new Font("Segoe UI", 9f), Theme.Muted);
 
         var start = new RoundButton { Text = "iMorph starten", Left = cx, Top = 282, Width = ContentW, Height = 50 };
-        start.Click += (_, _) => StartInjector();
+        start.Click += (_, _) => { if (StartInjector()) BeginAutoClose(); };
         Controls.Add(start);
         _lockable.Add(start);
 
@@ -401,6 +401,25 @@ public sealed class MainForm : Form
         }
         catch (Exception ex) { Fail("Wiederherstellung fehlgeschlagen", ex); RefreshInstalled(); }
         finally { SetBusy(false); }
+    }
+
+    private const int AutoCloseSeconds = 10;
+    private System.Windows.Forms.Timer? _closeTimer;
+
+    /// <summary>Schließt den Launcher einige Sekunden nach dem Start von iMorph (Injektion läuft im Hintergrund).</summary>
+    private void BeginAutoClose()
+    {
+        if (_closeTimer != null) return;
+        int left = AutoCloseSeconds;
+        SetStatus($"iMorph gestartet – Launcher schließt sich in {left} s", Theme.Ok);
+        _closeTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+        _closeTimer.Tick += (_, _) =>
+        {
+            if (--left > 0) { SetStatus($"iMorph gestartet – Launcher schließt sich in {left} s", Theme.Ok); return; }
+            _closeTimer!.Stop();
+            Close();
+        };
+        _closeTimer.Start();
     }
 
     private bool StartInjector()
