@@ -1,10 +1,10 @@
 {
-  "version": "1.5.3811.60.1.71542",
+  "version": "1.5.3881.60.1.71542",
   "files": [
     {
       "path": "iMorph.dll",
-      "sha256": "d60350909acf2315823e6fabc2baf4c249290991722dbf074e1131a32b136d2b",
-      "size": 3384024
+      "sha256": "9bb640b92198ac8e0987376dda0779495a4a10fbebaab8fea0749a1520f24e33",
+      "size": 3390168
     },
     {
       "path": "iMorph/iMorph.lua",
