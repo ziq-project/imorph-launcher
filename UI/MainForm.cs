@@ -390,21 +390,76 @@ public sealed class MainForm : Form
         finally { SetBusy(false); }
     }
 
-    private const int AutoCloseSeconds = 8;
+    private const int BlindCloseSeconds = 30;
+    private static readonly string[] WowProcessNames = { "Wow", "WowClassic" };
     private System.Windows.Forms.Timer? _closeTimer;
 
-    /// <summary>Schließt den Launcher einige Sekunden nach dem Start von iMorph (Injektion läuft im Hintergrund).</summary>
+    /// <summary>
+    /// true = iMorph.dll ist in einem laufenden WoW geladen. blind = ein WoW-Prozess wurde gefunden,
+    /// aber seine Module sind nicht lesbar (z. B. WoW als Administrator gestartet).
+    /// </summary>
+    private static bool IsInjected(out bool wowFound, out bool blind)
+    {
+        wowFound = false; blind = false;
+        foreach (var name in WowProcessNames)
+        {
+            foreach (var p in Process.GetProcessesByName(name))
+            {
+                using (p)
+                {
+                    wowFound = true;
+                    try
+                    {
+                        foreach (ProcessModule m in p.Modules)
+                            if (string.Equals(m.ModuleName, "iMorph.dll", StringComparison.OrdinalIgnoreCase))
+                                return true;
+                    }
+                    catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException)
+                    {
+                        blind = true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Schließt den Launcher, sobald iMorph.dll im WoW-Prozess geladen ist.</summary>
     private void BeginAutoClose()
     {
         if (_closeTimer != null) return;
-        int left = AutoCloseSeconds;
-        SetStatus($"iMorph gestartet – Launcher schließt sich in {left} s", Theme.Ok);
+        int waited = 0;
+        bool done = false;
+        SetStatus("iMorph gestartet – warte auf Injektion …", Theme.Ok);
         _closeTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _closeTimer.Tick += (_, _) =>
         {
-            if (--left > 0) { SetStatus($"iMorph gestartet – Launcher schließt sich in {left} s", Theme.Ok); return; }
-            _closeTimer!.Stop();
-            Close();
+            waited++;
+            if (done) { _closeTimer!.Stop(); Close(); return; }
+            bool injected, wowFound, blind;
+            try { injected = IsInjected(out wowFound, out blind); }
+            catch { injected = false; wowFound = false; blind = true; }
+
+            if (injected)
+            {
+                Log.Info("iMorph.dll im WoW-Prozess erkannt – Launcher wird geschlossen.");
+                SetStatus("iMorph ist injiziert – Launcher schließt sich.", Theme.Ok);
+                done = true;
+            }
+            else if (blind && waited >= BlindCloseSeconds)
+            {
+                Log.Info("Injektion nicht prüfbar (Zugriff verweigert) – Launcher wird nach Wartezeit geschlossen.");
+                _closeTimer!.Stop();
+                Close();
+            }
+            else if (!wowFound)
+            {
+                SetStatus("iMorph gestartet – warte auf WoW …", Theme.Ok);
+            }
+            else
+            {
+                SetStatus("iMorph gestartet – warte auf Injektion …", Theme.Ok);
+            }
         };
         _closeTimer.Start();
     }
@@ -417,7 +472,7 @@ public sealed class MainForm : Form
             Embedded.EnsureInjector(AppPaths.AppDir);
             if (!File.Exists(Path.Combine(AppPaths.AppDir, "iMorph.dll")))
             {
-                SetStatus("iMorph ist noch nicht installiert – bitte zuerst nach Updates suchen.", Theme.Warn);
+                SetStatus("iMorph ist noch nicht installiert – bitte Internetverbindung prüfen und den Launcher neu starten.", Theme.Warn);
                 return false;
             }
             var exe = Path.Combine(AppPaths.AppDir, Embedded.InjectorName);
