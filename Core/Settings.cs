@@ -25,7 +25,7 @@ public sealed class Settings
             if (File.Exists(AppPaths.SettingsFile))
                 return JsonSerializer.Deserialize<Settings>(File.ReadAllText(AppPaths.SettingsFile)) ?? new Settings();
         }
-        catch (Exception ex) { Log.Error("Einstellungen nicht lesbar", ex); }
+        catch (Exception ex) { Log.Error("Settings not readable", ex); }
         return new Settings();
     }
 
@@ -38,6 +38,6 @@ public sealed class Settings
             File.WriteAllText(tmp, JsonSerializer.Serialize(this, Opt));
             File.Move(tmp, AppPaths.SettingsFile, true);
         }
-        catch (Exception ex) { Log.Error("Einstellungen nicht speicherbar", ex); }
+        catch (Exception ex) { Log.Error("Settings could not be saved", ex); }
     }
 }

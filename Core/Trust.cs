@@ -70,7 +70,7 @@ public static class Trust
         }
         catch (Exception ex)
         {
-            Log.Error("Signaturprüfung nicht möglich", ex);
+            Log.Error("Signature check not possible", ex);
             return unchecked((int)0x80004005);
         }
         finally

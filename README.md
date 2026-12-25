@@ -1,16 +1,18 @@
 # iMorph Launcher (WoW Forever)
 
-Ein Programm, das iMorph aktuell hält und startet.
+A small program that keeps iMorph up to date and starts it for you.
 
-## Benutzung
+## Usage
 
-1. `iMorph Launcher.exe` herunterladen (unter **Releases**) und starten.
-2. Beim ersten Start richtet der Launcher alles selbst ein. Danach sucht er bei jedem Start automatisch nach Updates und installiert sie.
-3. Auf **„iMorph starten“** klicken.
+1. Download `iMorph Launcher.exe` from **Releases** and run it.
+2. On first start the launcher sets everything up by itself. After that it checks for updates on every start and installs them automatically.
+3. Click **"Start iMorph"**.
 
-## Hinweise
+The launcher closes itself as soon as iMorph has been injected into WoW.
 
-- Der Launcher aktualisiert sich bei neuen Versionen selbst und startet dann neu.
-- Ohne Internetverbindung startet der Launcher mit der vorhandenen Version.
-- Meldet Windows SmartScreen eine unbekannte App, ist das bei neuen, nicht signierten Programmen normal.
-- Bei Problemen hilft das Protokoll unter `%LocalAppData%\iMorphLauncher\updater.log`.
+## Notes
+
+- The launcher updates itself when a new version is released and restarts afterwards.
+- Without an internet connection the launcher starts with the version you already have.
+- If Windows SmartScreen warns about an unknown app, that is normal for new, unsigned programs.
+- If something goes wrong, check the log at `%LocalAppData%\iMorphLauncher\updater.log`.

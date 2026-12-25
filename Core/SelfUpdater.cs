@@ -74,7 +74,7 @@ public static class SelfUpdater
 
         using var http = NewHttp();
         using var resp = await http.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page=30", ct);
-        if (!resp.IsSuccessStatusCode) throw new InvalidOperationException($"GitHub antwortete mit HTTP {(int)resp.StatusCode}.");
+        if (!resp.IsSuccessStatusCode) throw new InvalidOperationException($"GitHub responded with HTTP {(int)resp.StatusCode}.");
 
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
         LauncherRelease? best = null;
@@ -97,7 +97,7 @@ public static class SelfUpdater
                     var d = dg.GetString()!;
                     if (d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) sha = d.Substring(7).ToLowerInvariant();
                 }
-                if (sha == null || !HexRx.IsMatch(sha)) { Log.Info($"Launcher-Release {tag}: keine SHA-256 von GitHub – wird nicht verwendet."); continue; }
+                if (sha == null || !HexRx.IsMatch(sha)) { Log.Info($"Launcher release {tag}: no SHA-256 from GitHub – not used."); continue; }
 
                 long size = a.GetProperty("size").GetInt64();
                 if (size <= 0 || size > MaxBytes) continue;
@@ -128,12 +128,12 @@ public static class SelfUpdater
         for (int hop = 0; hop < 5; hop++)
         {
             if (current.Scheme != Uri.UriSchemeHttps || !Hosts.Contains(current.Host, StringComparer.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Weiterleitung auf nicht erlaubten Host: " + current.Host);
+                throw new InvalidOperationException("Redirect to a disallowed host: " + current.Host);
 
             using var resp = await http.GetAsync(current, HttpCompletionOption.ResponseHeadersRead, ct);
             if ((int)resp.StatusCode is >= 300 and < 400)
             {
-                var loc = resp.Headers.Location ?? throw new InvalidOperationException("Weiterleitung ohne Ziel.");
+                var loc = resp.Headers.Location ?? throw new InvalidOperationException("Redirect without target.");
                 current = loc.IsAbsoluteUri ? loc : new Uri(current, loc);
                 continue;
             }
@@ -151,7 +151,7 @@ public static class SelfUpdater
                     while ((n = await src.ReadAsync(buf, ct)) > 0)
                     {
                         done += n;
-                        if (done > rel.Size) throw new InvalidDataException("Datei ist größer als erwartet.");
+                        if (done > rel.Size) throw new InvalidDataException("File is larger than expected.");
                         sha.TransformBlock(buf, 0, n, null, 0);
                         await dst.WriteAsync(buf.AsMemory(0, n), ct);
                         progress.Report((done, rel.Size));
@@ -160,15 +160,15 @@ public static class SelfUpdater
                 sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
                 var actual = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
 
-                if (done != rel.Size) throw new InvalidDataException("Download unvollständig.");
+                if (done != rel.Size) throw new InvalidDataException("Download incomplete.");
                 if (!actual.Equals(rel.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("SHA-256 der neuen Launcher-Version stimmt nicht überein – verworfen.");
+                    throw new InvalidDataException("SHA-256 of the new launcher version does not match – discarded.");
 
                 using (var chk = File.OpenRead(dest))
                 {
                     var magic = new byte[2];
                     if (chk.Read(magic, 0, 2) != 2 || magic[0] != (byte)'M' || magic[1] != (byte)'Z')
-                        throw new InvalidDataException("Die heruntergeladene Datei ist keine Windows-Programmdatei.");
+                        throw new InvalidDataException("The downloaded file is not a Windows executable.");
                 }
                 return dest;
             }
@@ -178,7 +178,7 @@ public static class SelfUpdater
                 throw;
             }
         }
-        throw new InvalidOperationException("Zu viele Weiterleitungen.");
+        throw new InvalidOperationException("Too many redirects.");
     }
 
     // ------------------------------------------------------------ Austausch + Neustart
@@ -186,7 +186,7 @@ public static class SelfUpdater
     /// <summary>Tauscht die laufende EXE gegen die geprüfte neue aus und startet sie. Bei Fehlern wird zurückgerollt.</summary>
     public static void SwapAndRestart(string newExe)
     {
-        var cur = Environment.ProcessPath ?? throw new InvalidOperationException("Pfad der Programmdatei unbekannt.");
+        var cur = Environment.ProcessPath ?? throw new InvalidOperationException("Path of the executable is unknown.");
         var old = cur + ".old";
 
         try { if (File.Exists(old)) File.Delete(old); } catch { }

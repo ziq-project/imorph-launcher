@@ -21,7 +21,7 @@ public sealed class Manifest
 public sealed record BackupInfo(string Dir, Manifest Manifest)
 {
     public override string ToString() =>
-        $"{Manifest.Created:yyyy-MM-dd HH:mm}  –  Version {(Manifest.Version == "" ? "unbekannt" : Manifest.Version)}  (vor Update auf {(Manifest.NewVersion == "" ? "unbekannt" : Manifest.NewVersion)})";
+        $"{Manifest.Created:yyyy-MM-dd HH:mm}  –  version {(Manifest.Version == "" ? "unknown" : Manifest.Version)}  (before update to {(Manifest.NewVersion == "" ? "unknown" : Manifest.NewVersion)})";
 }
 
 /// <summary>Update ist vorübergehend blockiert (iMorph/WoW läuft noch) – kein Fehler im eigentlichen Sinn.</summary>
@@ -40,7 +40,7 @@ public static class Installer
         foreach (var p in Process.GetProcessesByName("RuniMorph"))
         {
             p.Dispose();
-            throw new UpdateBlockedException("Der Injector (RuniMorph.exe) läuft noch. Bitte zuerst beenden.");
+            throw new UpdateBlockedException("The injector (RuniMorph.exe) is still running. Please close it first.");
         }
         foreach (var name in new[] { "iMorph.dll", "RuniMorph.exe" })
         {
@@ -52,11 +52,11 @@ public static class Installer
             }
             catch (IOException)
             {
-                throw new UpdateBlockedException(name + " ist gesperrt – läuft WoW noch mit iMorph? Bitte WoW und den Injector beenden.");
+                throw new UpdateBlockedException(name + " is locked – is WoW still running with iMorph? Please close WoW and the injector.");
             }
             catch (UnauthorizedAccessException)
             {
-                throw new InvalidOperationException("Keine Schreibrechte auf " + name + ". Ordner liegt evtl. in 'Programme' – Updater als Administrator starten oder iMorph in einen normalen Ordner verschieben.");
+                throw new InvalidOperationException("No write permission for " + name + ". The folder may be in 'Program Files' – run the launcher as administrator or move iMorph to a normal folder.");
             }
         }
     }
@@ -70,16 +70,16 @@ public static class Installer
         var inst = Path.GetFullPath(s.InstallDir);
         Directory.CreateDirectory(inst);
 
-        report("Prüfe laufende Prozesse …", 5);
+        report("Checking running processes …", 5);
         EnsureNotRunning(inst);
 
         try
         {
             var newDll = Path.Combine(stage, "iMorph.dll");
             if (!File.Exists(newDll))
-                throw new InvalidDataException("Das Paket enthält keine iMorph.dll.");
+                throw new InvalidDataException("The package does not contain iMorph.dll.");
 
-            report("Prüfe digitale Signatur der neuen iMorph.dll …", 30);
+            report("Verifying digital signature of the new iMorph.dll …", 30);
             // iMorph signiert mit einem selbst erstellten Zertifikat (CN=iMorph, pro Version neu). Windows kennt
             // dessen Stammzertifikat nie (0x800B0109). Akzeptiert wird daher: gültig+vertrauenswürdig, oder
             // intakte Signatur (nur Vertrauenskette unbekannt) von "CN=iMorph". Alles andere bricht ab.
@@ -88,14 +88,14 @@ public static class Installer
             const int UntrustedRoot = unchecked((int)0x800B0109);
             bool sigOk = rc == 0 || (rc == UntrustedRoot && string.Equals(newSigner, "CN=iMorph", StringComparison.OrdinalIgnoreCase));
             if (!sigOk)
-                throw new InvalidDataException($"Die digitale Signatur der neuen iMorph.dll ist ungültig oder fehlt (WinVerifyTrust 0x{rc:X8}, Signierer: {newSigner ?? "keiner"}). Installation abgebrochen.");
+                throw new InvalidDataException($"The digital signature of the new iMorph.dll is invalid or missing (WinVerifyTrust 0x{rc:X8}, signer: {newSigner ?? "none"}). Installation cancelled.");
             if (rc != 0)
-                Log.Info("Hinweis: iMorph.dll ist selbst signiert (CN=iMorph); Windows kennt das Zertifikat nicht. Integrität wird über die SHA-256-Prüfsummen im Repo sichergestellt.");
+                Log.Info("Note: iMorph.dll is self-signed (CN=iMorph); Windows does not know the certificate. Integrity is ensured by the SHA-256 checksums in the repo.");
 
             var oldSigner = Trust.Signer(Path.Combine(inst, "iMorph.dll"));
             if (oldSigner != null && newSigner != oldSigner &&
-                !confirm($"Der Signaturgeber der neuen iMorph.dll unterscheidet sich von der installierten:\n\nAlt: {oldSigner}\nNeu: {newSigner}\n\nTrotzdem fortfahren?"))
-                throw new OperationCanceledException("Vom Nutzer abgebrochen.");
+                !confirm($"The signer of the new iMorph.dll differs from the installed one:\n\nOld: {oldSigner}\nNew: {newSigner}\n\nContinue anyway?"))
+                throw new OperationCanceledException("Cancelled by user.");
 
             // Zuordnung Quelle -> Ziel
             var plan = new List<(string Src, string Dst)>();
@@ -107,7 +107,7 @@ public static class Installer
                 plan.Add((file, dst));
             }
 
-            report("Erstelle Backup der bisherigen Installation …", 45);
+            report("Creating backup of the current installation …", 45);
             var backupDir = Path.Combine(AppPaths.BackupDir, $"{DateTime.Now:yyyyMMdd-HHmmss}");
             var filesDir = Path.Combine(backupDir, "files");
             Directory.CreateDirectory(filesDir);
@@ -128,7 +128,7 @@ public static class Installer
             }
             File.WriteAllText(Path.Combine(backupDir, "manifest.json"), JsonSerializer.Serialize(manifest, Json));
 
-            report("Ersetze Dateien …", 65);
+            report("Replacing files …", 65);
             try
             {
                 foreach (var (src, dst) in plan)
@@ -139,11 +139,11 @@ public static class Installer
                     File.Move(tmp, dst, true);
                 }
 
-                report("Prüfe installierte Dateien …", 90);
+                report("Verifying installed files …", 90);
                 var installedHash = VersionTools.Sha256File(Path.Combine(inst, "iMorph.dll"));
                 var stagedHash = VersionTools.Sha256File(newDll);
                 if (!installedHash.Equals(stagedHash, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("Prüfsumme der installierten iMorph.dll stimmt nicht mit dem Download überein.");
+                    throw new IOException("Checksum of the installed iMorph.dll does not match the download.");
 
                 s.InstalledVersion = version == "" ? "" : version;
                 s.InstalledDllSha256 = installedHash;
@@ -151,8 +151,8 @@ public static class Installer
             }
             catch (Exception ex)
             {
-                Log.Error("Installation fehlgeschlagen – stelle Backup wieder her", ex);
-                report("Fehler – stelle Backup wieder her …", 90);
+                Log.Error("Installation failed – restoring backup", ex);
+                report("Error – restoring backup …", 90);
                 try
                 {
                     Rollback(manifest, filesDir);
@@ -161,13 +161,13 @@ public static class Installer
                 catch (Exception rex)
                 {
                     throw new InvalidOperationException(
-                        "Installation UND automatische Wiederherstellung sind fehlgeschlagen. Manuelles Backup liegt in:\n" + backupDir + "\n\n" + rex.Message, ex);
+                        "Installation AND automatic restore failed. Manual backup is located in:\n" + backupDir + "\n\n" + rex.Message, ex);
                 }
-                throw new InvalidOperationException("Installation fehlgeschlagen, das Backup wurde automatisch wiederhergestellt.\n" + ex.Message, ex);
+                throw new InvalidOperationException("Installation failed, the backup was restored automatically.\n" + ex.Message, ex);
             }
 
             Prune();
-            report("Fertig.", 100);
+            report("Done.", 100);
         }
         finally
         {
@@ -194,7 +194,7 @@ public static class Installer
         var baseFull = Path.GetFullPath(baseDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var dst = Path.GetFullPath(Path.Combine(baseFull, sub.Replace('/', Path.DirectorySeparatorChar)));
         if (!dst.StartsWith(baseFull, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Unsicherer Zielpfad: " + rel);
+            throw new InvalidDataException("Unsafe target path: " + rel);
         return dst;
     }
 
@@ -213,24 +213,24 @@ public static class Installer
                 var m = JsonSerializer.Deserialize<Manifest>(File.ReadAllText(mf));
                 if (m != null) list.Add(new BackupInfo(d, m));
             }
-            catch (Exception ex) { Log.Error("Backup nicht lesbar: " + d, ex); }
+            catch (Exception ex) { Log.Error("Backup not readable: " + d, ex); }
         }
         return list.OrderByDescending(b => b.Manifest.Created).ToList();
     }
 
     public static void Restore(BackupInfo b, Settings s, Action<string, int> report)
     {
-        report("Prüfe laufende Prozesse …", 10);
+        report("Checking running processes …", 10);
         EnsureNotRunning(Path.GetFullPath(s.InstallDir));
-        report("Stelle Backup wieder her …", 50);
+        report("Restoring backup …", 50);
         Rollback(b.Manifest, Path.Combine(b.Dir, "files"));
 
         var dll = Path.Combine(s.InstallDir, "iMorph.dll");
         s.InstalledVersion = b.Manifest.Version;
         s.InstalledDllSha256 = File.Exists(dll) ? VersionTools.Sha256File(dll) : "";
         s.Save();
-        Log.Info("Backup wiederhergestellt: " + b.Dir);
-        report("Backup wiederhergestellt.", 100);
+        Log.Info("Backup restored: " + b.Dir);
+        report("Backup restored.", 100);
     }
 
     private static void Rollback(Manifest m, string filesDir)

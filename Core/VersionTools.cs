@@ -60,7 +60,7 @@ public static class VersionTools
         if (!File.Exists(dll)) return ("", "");
         string hash;
         try { hash = Sha256File(dll); }
-        catch (Exception ex) { Log.Error("iMorph.dll nicht lesbar", ex); return ("", ""); }
+        catch (Exception ex) { Log.Error("iMorph.dll not readable", ex); return ("", ""); }
 
         if (KnownDllHashes.TryGetValue(hash, out var known)) return (known, hash);
         if (!string.IsNullOrEmpty(s.InstalledVersion) &&

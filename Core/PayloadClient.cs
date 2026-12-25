@@ -56,23 +56,23 @@ public static class PayloadClient
     public static async Task<Payload> GetManifestAsync(string repo, CancellationToken ct)
     {
         repo = (repo ?? "").Trim();
-        if (!IsValidRepo(repo)) throw new PayloadException("Ungültiges Repo. Erwartet: benutzer/repo");
+        if (!IsValidRepo(repo)) throw new PayloadException("Invalid repo. Expected: user/repo");
 
         using var http = NewHttp();
         using var resp = await http.GetAsync(FileUri(repo, "manifest.json"), ct);
         if (resp.StatusCode == System.Net.HttpStatusCode.NotFound)
-            throw new PayloadException("Noch keine iMorph-Dateien im Repo gefunden (payload/manifest.json fehlt oder Repo ist nicht öffentlich).");
+            throw new PayloadException("No iMorph files found in the repo yet (payload/manifest.json is missing or the repo is not public).");
         if ((int)resp.StatusCode == 429)
-            throw new PayloadException("GitHub-Abfragelimit erreicht. Später erneut versuchen.");
+            throw new PayloadException("GitHub rate limit reached. Please try again later.");
         resp.EnsureSuccessStatusCode();
         if ((resp.Content.Headers.ContentLength ?? 0) > 1_000_000)
-            throw new PayloadException("Manifest ist unplausibel groß.");
+            throw new PayloadException("Manifest is implausibly large.");
 
         using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
         var root = doc.RootElement;
 
         var version = root.GetProperty("version").GetString() ?? "";
-        if (!VersionRx.IsMatch(version)) throw new PayloadException("Manifest: ungültige Versionsnummer.");
+        if (!VersionRx.IsMatch(version)) throw new PayloadException("Manifest: invalid version number.");
 
         var files = new List<PayloadFile>();
         long total = 0;
@@ -83,18 +83,18 @@ public static class PayloadClient
             var size = f.GetProperty("size").GetInt64();
 
             if (!PathRx.IsMatch(path) || path.Split('/').Any(p => p == "." || p == ".."))
-                throw new PayloadException("Manifest: unzulässiger Dateipfad: " + path);
-            if (!HexRx.IsMatch(sha)) throw new PayloadException("Manifest: ungültige SHA-256 für " + path);
-            if (size <= 0 || size > MaxFile) throw new PayloadException("Manifest: unplausible Größe für " + path);
+                throw new PayloadException("Manifest: invalid file path: " + path);
+            if (!HexRx.IsMatch(sha)) throw new PayloadException("Manifest: invalid SHA-256 for " + path);
+            if (size <= 0 || size > MaxFile) throw new PayloadException("Manifest: implausible size for " + path);
             total += size;
             files.Add(new PayloadFile(path, sha, size));
         }
-        if (files.Count == 0 || files.Count > MaxFiles) throw new PayloadException("Manifest: unplausible Dateianzahl.");
-        if (total > MaxTotal) throw new PayloadException("Manifest: Gesamtgröße über 100 MB.");
+        if (files.Count == 0 || files.Count > MaxFiles) throw new PayloadException("Manifest: implausible file count.");
+        if (total > MaxTotal) throw new PayloadException("Manifest: total size exceeds 100 MB.");
         if (!files.Any(f => f.Path.Equals("iMorph.dll", StringComparison.OrdinalIgnoreCase)))
-            throw new PayloadException("Manifest enthält keine iMorph.dll.");
+            throw new PayloadException("Manifest does not contain iMorph.dll.");
         if (files.Select(f => f.Path.ToLowerInvariant()).Distinct().Count() != files.Count)
-            throw new PayloadException("Manifest: doppelte Dateipfade.");
+            throw new PayloadException("Manifest: duplicate file paths.");
 
         return new Payload(repo, version, files);
     }
@@ -132,7 +132,7 @@ public static class PayloadClient
                     while ((n = await src.ReadAsync(buf, ct)) > 0)
                     {
                         done += n;
-                        if (done > f.Size) throw new PayloadException($"{f.Path}: Datei ist größer als im Manifest angegeben.");
+                        if (done > f.Size) throw new PayloadException($"{f.Path}: file is larger than stated in the manifest.");
                         sha.TransformBlock(buf, 0, n, null, 0);
                         await dst.WriteAsync(buf.AsMemory(0, n), ct);
                         progress.Report((overall + done, p.TotalSize));
@@ -143,8 +143,8 @@ public static class PayloadClient
 
                 var actual = Convert.ToHexString(sha.Hash!).ToLowerInvariant();
                 if (done != f.Size || !actual.Equals(f.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new PayloadException($"{f.Path}: Prüfsumme stimmt nicht mit dem Manifest überein. " +
-                        "Möglicherweise wird das Update gerade veröffentlicht – bitte in einigen Minuten erneut versuchen. Es wurde nichts installiert.");
+                    throw new PayloadException($"{f.Path}: checksum does not match the manifest. " +
+                        "The update may just be getting published – please try again in a few minutes. Nothing was installed.");
             }
             return stage;
         }

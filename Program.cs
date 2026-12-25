@@ -15,15 +15,15 @@ internal static class Program
         catch (AbandonedMutexException) { created = true; }
         if (!created)
         {
-            MessageBox.Show("Der iMorph Launcher läuft bereits.", "iMorph Launcher",
+            MessageBox.Show("iMorph Launcher is already running.", "iMorph Launcher",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         Application.ThreadException += (_, e) =>
         {
-            Log.Error("Unerwarteter Fehler", e.Exception);
-            MessageBox.Show("Unerwarteter Fehler:\n" + e.Exception.Message + "\n\nDetails stehen im Log:\n" + AppPaths.LogFile,
+            Log.Error("Unexpected error", e.Exception);
+            MessageBox.Show("Unexpected error:\n" + e.Exception.Message + "\n\nDetails are in the log:\n" + AppPaths.LogFile,
                 "iMorph Launcher", MessageBoxButtons.OK, MessageBoxIcon.Error);
         };
 

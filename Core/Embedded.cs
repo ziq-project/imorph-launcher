@@ -21,7 +21,7 @@ public static class Embedded
         if (File.Exists(target)) return;
 
         using var rs = Assembly.GetExecutingAssembly().GetManifestResourceStream(InjectorName)
-            ?? throw new InvalidOperationException("Eingebettete " + InjectorName + " fehlt im Programm (Build-Fehler).");
+            ?? throw new InvalidOperationException("Embedded " + InjectorName + " is missing from the program (build error).");
         var tmp = target + ".tmp";
         try
         {
@@ -29,9 +29,9 @@ public static class Embedded
                 rs.CopyTo(fs);
             var actual = VersionTools.Sha256File(tmp);
             if (!actual.Equals(InjectorSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Eingebettete " + InjectorName + " entspricht nicht dem Original (SHA-256 " + actual + ").");
+                throw new InvalidDataException("Embedded " + InjectorName + " does not match the original (SHA-256 " + actual + ").");
             File.Move(tmp, target, true);
-            Log.Info(InjectorName + " in den Arbeitsordner entpackt.");
+            Log.Info(InjectorName + " extracted to the working folder.");
         }
         finally
         {

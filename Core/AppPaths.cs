@@ -23,7 +23,7 @@ public static class Log
     public static void Info(string message) => Write("INFO", message);
 
     public static void Error(string message, Exception? ex = null) =>
-        Write("FEHLER", ex == null ? message : message + ": " + ex);
+        Write("ERROR", ex == null ? message : message + ": " + ex);
 
     private static void Write(string level, string message)
     {

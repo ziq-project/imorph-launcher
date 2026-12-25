@@ -109,7 +109,7 @@ public sealed class MainForm : Form
         Controls.Add(_prog);
         _lblProgress = Center("", 254, 20, new Font("Segoe UI", 9f), Theme.Muted);
 
-        var start = new RoundButton { Text = "iMorph starten", Left = cx, Top = 282, Width = ContentW, Height = 50 };
+        var start = new RoundButton { Text = "Start iMorph", Left = cx, Top = 282, Width = ContentW, Height = 50 };
         start.Click += (_, _) => { if (StartInjector()) BeginAutoClose(); };
         Controls.Add(start);
         _lockable.Add(start);
@@ -148,20 +148,20 @@ public sealed class MainForm : Form
     private void ShowVersion()
     {
         _lblVersion.Text = _installedHash == ""
-            ? (_latest != "" ? _latest : "noch nicht installiert")
-            : _installedVersion == "" ? $"unbekannte Version ({_installedHash[..8]}…)" : _installedVersion;
+            ? (_latest != "" ? _latest : "not installed yet")
+            : _installedVersion == "" ? $"unknown version ({_installedHash[..8]}…)" : _installedVersion;
     }
 
     private static void OpenUrl(string url)
     {
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Exception ex) { Log.Error("Link konnte nicht geöffnet werden", ex); }
+        catch (Exception ex) { Log.Error("Could not open link", ex); }
     }
 
     private static void OpenFolder(string path)
     {
         try { Directory.CreateDirectory(path); Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-        catch (Exception ex) { Log.Error("Ordner konnte nicht geöffnet werden", ex); }
+        catch (Exception ex) { Log.Error("Could not open folder", ex); }
     }
 
     private void Fail(string what, Exception ex)
@@ -183,13 +183,13 @@ public sealed class MainForm : Form
             if (!PayloadClient.IsValidRepo(_s.GitHubRepo)) _s.GitHubRepo = Settings.DefaultRepo;
             Embedded.EnsureInjector(AppPaths.AppDir);
         }
-        catch (Exception ex) { Fail("Vorbereitung fehlgeschlagen", ex); }
+        catch (Exception ex) { Fail("Preparation failed", ex); }
 
         RefreshInstalled();
-        Log.Info($"iMorph Launcher {SelfUpdater.CurrentVersion} gestartet.");
+        Log.Info($"iMorph Launcher {SelfUpdater.CurrentVersion} started.");
         _ = Task.Run(SelfUpdater.CleanupOld);
 
-        if (_noCheck) SetStatus("Start ohne Updateprüfung (--no-check).", Theme.Muted);
+        if (_noCheck) SetStatus("Started without update check (--no-check).", Theme.Muted);
         else
         {
             await CheckAndInstallAsync();
@@ -211,35 +211,35 @@ public sealed class MainForm : Form
         SetBusy(true);
         try
         {
-            SetStatus("Prüfe Launcher-Version …", Theme.Muted);
+            SetStatus("Checking launcher version …", Theme.Muted);
             var rel = await SelfUpdater.GetLatestAsync(_s.GitHubRepo, CancellationToken.None);
             if (rel == null || VersionTools.Compare(rel.Version, SelfUpdater.CurrentVersion) <= 0) return false;
             if (_s.LauncherUpdatedTo == rel.Version)
             {
-                Log.Info($"Launcher {rel.Version} wurde bereits installiert – kein erneutes Update.");
+                Log.Info($"Launcher {rel.Version} was already installed – skipping update.");
                 return false;
             }
-            Log.Info($"Neue Launcher-Version {rel.Version} (aktuell {SelfUpdater.CurrentVersion}).");
+            Log.Info($"New launcher version {rel.Version} (current {SelfUpdater.CurrentVersion}).");
 
-            SetStatus($"Aktualisiere Launcher auf {rel.Version} …", Theme.Muted);
+            SetStatus($"Updating launcher to {rel.Version} …", Theme.Muted);
             var progress = new Progress<(long Done, long Total)>(p =>
             {
                 int pct = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
-                SetProgress($"Launcher-Update: {p.Done / 1048576.0:F1} / {p.Total / 1048576.0:F1} MB", pct);
+                SetProgress($"Launcher update: {p.Done / 1048576.0:F1} / {p.Total / 1048576.0:F1} MB", pct);
             });
             var newExe = await SelfUpdater.DownloadAsync(rel, progress, CancellationToken.None);
 
             _s.LauncherUpdatedTo = rel.Version;
             _s.Save();
             SelfUpdater.SwapAndRestart(newExe);
-            Log.Info("Launcher ersetzt, Neustart.");
+            Log.Info("Launcher replaced, restarting.");
             _restarting = true;
             Close();
             return true;
         }
         catch (Exception ex)
         {
-            Log.Error("Launcher-Update nicht möglich (wird übersprungen)", ex);
+            Log.Error("Launcher update not possible (skipped)", ex);
             SetProgress("", 0);
             return false;
         }
@@ -254,7 +254,7 @@ public sealed class MainForm : Form
 
         if (!PayloadClient.IsValidRepo(_s.GitHubRepo))
         {
-            SetStatus("Bitte ein GitHub-Repo im Format benutzer/repo eintragen.", Theme.Warn);
+            SetStatus("Please enter a GitHub repo in the format user/repo.", Theme.Warn);
             return;
         }
 
@@ -263,13 +263,13 @@ public sealed class MainForm : Form
         SetBusy(true);
         try
         {
-            SetStatus("Suche nach Updates …", Theme.Muted);
+            SetStatus("Checking for updates …", Theme.Muted);
             SetProgress("Frage GitHub ab …", 0);
             _payload = null;
 
             var pl = await PayloadClient.GetManifestAsync(_s.GitHubRepo, CancellationToken.None);
             _latest = pl.Version; Ui(ShowVersion);
-            Log.Info($"Version im Repo: {pl.Version} ({pl.Files.Count} Dateien)");
+            Log.Info($"Version in repo: {pl.Version} ({pl.Files.Count} files)");
 
             bool needsUpdate = _installedHash == ""
                 || (_installedVersion != "" ? VersionTools.Compare(pl.Version, _installedVersion) > 0
@@ -278,17 +278,17 @@ public sealed class MainForm : Form
             {
                 _payload = pl;
                 SetStatus(_installedHash == ""
-                    ? $"Erstinstallation: Version {pl.Version} ist bereit."
-                    : $"Update verfügbar: {pl.Version}.", Theme.Ok);
+                    ? $"First installation: version {pl.Version} is ready."
+                    : $"Update available: {pl.Version}.", Theme.Ok);
             }
-            else SetStatus("iMorph ist aktuell.", Theme.Ok);
+            else SetStatus("iMorph is up to date.", Theme.Ok);
             SetProgress("", 0);
         }
         catch (Exception ex)
         {
-            Log.Error("Updateprüfung nicht möglich", ex);
+            Log.Error("Update check not possible", ex);
             _latest = "";
-            SetStatus("Updateprüfung nicht möglich: " + ex.Message, Theme.Warn);
+            SetStatus("Update check not possible: " + ex.Message, Theme.Warn);
             SetProgress("", 0);
         }
         finally { SetBusy(false); }
@@ -316,16 +316,16 @@ public sealed class MainForm : Form
             var pl = _payload;
             Installer.EnsureNotRunning(Path.GetFullPath(_s.InstallDir));   // früh abbrechen, bevor etwas geladen wird
 
-            SetStatus("Lade Update …", Theme.Muted);
+            SetStatus("Downloading update …", Theme.Muted);
             var progress = new Progress<(long Done, long Total)>(p =>
             {
                 int pct = p.Total > 0 ? (int)(p.Done * 100 / p.Total) : 0;
                 SetProgress($"Download: {p.Done / 1048576.0:F2} / {p.Total / 1048576.0:F2} MB", pct);
             });
             stage = await PayloadClient.DownloadAsync(pl, progress, CancellationToken.None);
-            Log.Info("Download abgeschlossen, alle Prüfsummen stimmen mit dem Manifest überein.");
+            Log.Info("Download complete, all checksums match the manifest.");
 
-            SetStatus("Installiere …", Theme.Muted);
+            SetStatus("Installing …", Theme.Muted);
             var toInstall = stage;
             await Task.Run(() => Installer.Install(toInstall, pl.Version, _s,
                 (m, p) => SetProgress(m, p),
@@ -335,26 +335,26 @@ public sealed class MainForm : Form
 
             _payload = null;
             RefreshInstalled();
-            SetStatus($"Update auf {pl.Version} erfolgreich installiert.", Theme.Ok);
-            Log.Info("Update installiert: " + pl.Version);
+            SetStatus($"Updated to {pl.Version} successfully.", Theme.Ok);
+            Log.Info("Update installed: " + pl.Version);
         }
         catch (UpdateBlockedException ex)
         {
             _installFailed = true;
-            Log.Info("Update wartet: " + ex.Message);
-            SetStatus("Update wartet – bitte WoW und iMorph beenden und den Launcher neu starten.", Theme.Warn);
+            Log.Info("Update pending: " + ex.Message);
+            SetStatus("Update pending – please close WoW and iMorph, then restart the launcher.", Theme.Warn);
             SetProgress("", 0);
         }
         catch (OperationCanceledException)
         {
             _installFailed = true;
-            SetStatus("Installation abgebrochen.", Theme.Warn);
+            SetStatus("Installation cancelled.", Theme.Warn);
             SetProgress("", 0);
         }
         catch (Exception ex)
         {
             _installFailed = true;
-            Fail("Update fehlgeschlagen", ex);
+            Fail("Update failed", ex);
             RefreshInstalled();
         }
         finally
@@ -372,7 +372,7 @@ public sealed class MainForm : Form
         var backups = Installer.ListBackups();
         if (backups.Count == 0)
         {
-            MessageBox.Show(this, "Es sind noch keine Backups vorhanden. Sie entstehen automatisch vor jedem Update.",
+            MessageBox.Show(this, "No backups yet. They are created automatically before every update.",
                 "iMorph Launcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -384,9 +384,9 @@ public sealed class MainForm : Form
         {
             await Task.Run(() => Installer.Restore(pick, _s, (m, p) => SetProgress(m, p)));
             RefreshInstalled();
-            SetStatus("Backup wiederhergestellt.", Theme.Ok);
+            SetStatus("Backup restored.", Theme.Ok);
         }
-        catch (Exception ex) { Fail("Wiederherstellung fehlgeschlagen", ex); RefreshInstalled(); }
+        catch (Exception ex) { Fail("Restore failed", ex); RefreshInstalled(); }
         finally { SetBusy(false); }
     }
 
@@ -430,7 +430,7 @@ public sealed class MainForm : Form
         if (_closeTimer != null) return;
         int waited = 0;
         bool done = false;
-        SetStatus("iMorph gestartet – warte auf Injektion …", Theme.Ok);
+        SetStatus("iMorph started – waiting for injection …", Theme.Ok);
         _closeTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _closeTimer.Tick += (_, _) =>
         {
@@ -442,23 +442,23 @@ public sealed class MainForm : Form
 
             if (injected)
             {
-                Log.Info("iMorph.dll im WoW-Prozess erkannt – Launcher wird geschlossen.");
-                SetStatus("iMorph ist injiziert – Launcher schließt sich.", Theme.Ok);
+                Log.Info("iMorph.dll detected in the WoW process – closing launcher.");
+                SetStatus("iMorph is injected – closing launcher.", Theme.Ok);
                 done = true;
             }
             else if (blind && waited >= BlindCloseSeconds)
             {
-                Log.Info("Injektion nicht prüfbar (Zugriff verweigert) – Launcher wird nach Wartezeit geschlossen.");
+                Log.Info("Injection not verifiable (access denied) – closing launcher after wait time.");
                 _closeTimer!.Stop();
                 Close();
             }
             else if (!wowFound)
             {
-                SetStatus("iMorph gestartet – warte auf WoW …", Theme.Ok);
+                SetStatus("iMorph started – waiting for WoW …", Theme.Ok);
             }
             else
             {
-                SetStatus("iMorph gestartet – warte auf Injektion …", Theme.Ok);
+                SetStatus("iMorph started – waiting for injection …", Theme.Ok);
             }
         };
         _closeTimer.Start();
@@ -472,19 +472,19 @@ public sealed class MainForm : Form
             Embedded.EnsureInjector(AppPaths.AppDir);
             if (!File.Exists(Path.Combine(AppPaths.AppDir, "iMorph.dll")))
             {
-                SetStatus("iMorph ist noch nicht installiert – bitte Internetverbindung prüfen und den Launcher neu starten.", Theme.Warn);
+                SetStatus("iMorph is not installed yet – please check your internet connection and restart the launcher.", Theme.Warn);
                 return false;
             }
             var exe = Path.Combine(AppPaths.AppDir, Embedded.InjectorName);
             Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = AppPaths.AppDir, UseShellExecute = true });
-            Log.Info("RuniMorph.exe gestartet.");
+            Log.Info("RuniMorph.exe started.");
             return true;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            SetStatus("Start abgebrochen (Administrator-Abfrage abgelehnt).", Theme.Warn);
+            SetStatus("Start cancelled (administrator prompt declined).", Theme.Warn);
             return false;
         }
-        catch (Exception ex) { Fail("iMorph konnte nicht gestartet werden", ex); return false; }
+        catch (Exception ex) { Fail("iMorph could not be started", ex); return false; }
     }
 }
